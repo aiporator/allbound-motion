@@ -1,0 +1,39 @@
+{
+  "sources": [
+    {
+      "name": "crm_accounts",
+      "path": "exports/accounts.csv",
+      "entity": "Account"
+    },
+    {
+      "name": "crm_contacts",
+      "path": "exports/contacts.csv",
+      "entity": "Contact"
+    },
+    {
+      "name": "signals",
+      "path": "exports/signals.csv",
+      "entity": "Signal"
+    },
+    {
+      "name": "touches",
+      "path": "exports/touches.csv",
+      "entity": "Touch"
+    },
+    {
+      "name": "meetings",
+      "path": "exports/meetings.csv",
+      "entity": "Meeting"
+    },
+    {
+      "name": "finance_costs",
+      "path": "exports/costs.csv",
+      "entity": "Cost"
+    },
+    {
+      "name": "crm_revenue",
+      "path": "exports/revenue.csv",
+      "entity": "Revenue"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+account_id,company_name,website,industry,headcount,owner
+acc_01,Nordlicht Logistik,nordlicht.example,Retail,1063,lena
+acc_02,Brennwerk Systems,brennwerk.example,Insurance,1412,jonas
+acc_03,Talwerk Software,talwerk.example,Manufacturing,1394,mira
+acc_04,Kranich Health,kranich.example,Retail,346,lena
+acc_05,Feldmark Energy,feldmark.example,SaaS,491,jonas
+acc_06,Lindgrün Retail,lindgrün.example,Healthcare,1994,mira
+acc_07,Ostwind Payments,ostwind.example,Fintech,1359,lena
+acc_08,Silberfluss Analytics,silberfluss.example,Healthcare,549,jonas
+acc_09,Hafenkante Media,hafenkante.example,SaaS,1803,mira
+acc_10,Bergquelle Foods,bergquelle.example,Manufacturing,1687,lena
+acc_11,Morgenrot Robotics,morgenrot.example,Energy,598,jonas
+acc_12,Weitblick Insurance,weitblick.example,Manufacturing,138,mira
+acc_13,Sternhagel Security,sternhagel.example,Manufacturing,1928,lena
+acc_14,Uferweg Mobility,uferweg.example,Manufacturing,274,jonas

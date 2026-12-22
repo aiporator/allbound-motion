@@ -1,0 +1,8 @@
+# allbound: raw exports stay local
+exports/*.csv
+exports/*.jsonl
+!exports/templates/
+node_modules/
+report.html
+audience.csv
+.allbound/sources.json

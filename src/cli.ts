@@ -1,0 +1,388 @@
+#!/usr/bin/env node
+import { existsSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { serve } from "./mcp.ts";
+import { audit, missingLabel } from "./audit.ts";
+import { renderReport } from "./report.ts";
+import { audience, rankAccounts } from "./motion.ts";
+import { Project } from "./project.ts";
+import { doctor, init, invocation, type Check } from "./setup.ts";
+import { tracking } from "./tracking.ts";
+import { learnings, learningsMarkdown, Memory, memoryConfig, missItems, outcomeItems } from "./memory.ts";
+import { lessonItems, lessonStats, recall, type FullLesson, type LessonKind } from "./lessons.ts";
+import { newCandidates, outcomeCandidates } from "./promote.ts";
+import { dropMessage } from "./guard.ts";
+import type { Filter, Query } from "./types.ts";
+
+const HELP = `allbound · an evolving GTM ontology for outbound, inbound and ads
+
+Usage: allbound <command> [options]
+
+  init [dir] [--starter]           set up a project: config, export templates, exports folder
+       [--site example.com]        --starter adds scripts, AGENTS.md, skills, MCP config, README
+  doctor                           check what is there, what is missing, how to fix it
+  tracking [--site example.com]    website tags (analytics, ads, consent, visitor id) and
+                                   channel hygiene in your exports
+  describe                         the current ontology
+  ask --measure Cost.amount        answer from the ontology (logged)
+      [--by channel] [--op sum|count|avg]
+      [--from 2026-04-01] [--to 2026-07-01] [--date-field date]
+      [--where field=value] [--q "the question in words"]
+  gaps [--min 2]                   what keeps being asked and cannot be answered
+  evolve [--commit] [--min 2]      propose, evaluate and (with --commit) accept changes
+  history                          every version with what changed
+  accounts [--days 30] [--min 2]   the ranked Allbound list with next steps
+           [--now YYYY-MM-DD] [--limit 20]
+  audience --out file.csv          hashed contacts of ranked accounts for matched audiences
+  audit [--now YYYY-MM-DD]         which decisions your data can answer, the story, what to add
+  report --out report.html         the audit as a one-file HTML report with charts
+  mcp                              run the MCP server on stdio
+  lessons                          drafts waiting for a person, approved lessons, and how
+                                   often the same correction had to be given again
+  lessons approve <id>             a person decides; agents rely only on approved ones
+          [--confidence 0.8]
+  lessons reject <id>              reject a draft, or retire a rule that went stale
+          [--fix "the right lesson"]  ...and record what is right instead (a correction)
+  lessons add --q "lesson"         add a lesson yourself (approved as written)
+          [--kind rule|playbook] [--correction] [--confidence 0.9]
+  lessons promote [--min 5]        outcomes in the exports worth a lesson: a channel that
+          [--write]                booked next to one that did not; --write saves drafts
+  lessons recall [--topic "..."]   what an agent gets from list_lessons for that work
+  memory status                    optional long-term memory (Hindsight): is it reachable
+  memory sync [--wait]             send outcomes per account, agent misses and approved
+                                   lessons to memory
+  memory recall --q "..."          search memory
+  memory reflect --q "..."         reason over memory
+  memory learnings [--out LEARNINGS.md]  what the outcomes teach, as a file to review in git
+
+Options: --config path/to/allbound.config.json (default ./allbound.config.json), --json
+         --accept-drop  take a much smaller export as real. Without it, commands that
+                        read exports stop when one lost over 75% of its rows since the
+                        last run: usually a partial export.
+Docs: https://www.aiporate.com/setup`;
+
+const { values: v, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    config: { type: "string", default: "allbound.config.json" },
+    json: { type: "boolean", default: false },
+    measure: { type: "string" },
+    by: { type: "string", multiple: true },
+    op: { type: "string" },
+    from: { type: "string" },
+    to: { type: "string" },
+    "date-field": { type: "string", default: "date" },
+    where: { type: "string", multiple: true },
+    q: { type: "string" },
+    min: { type: "string" },
+    commit: { type: "boolean", default: false },
+    days: { type: "string" },
+    now: { type: "string" },
+    limit: { type: "string" },
+    out: { type: "string" },
+    dir: { type: "string", default: "." },
+    site: { type: "string" },
+    starter: { type: "boolean", default: false },
+    wait: { type: "boolean", default: false },
+    fix: { type: "string" },
+    kind: { type: "string" },
+    confidence: { type: "string" },
+    correction: { type: "boolean", default: false },
+    write: { type: "boolean", default: false },
+    topic: { type: "string" },
+    "accept-drop": { type: "boolean", default: false },
+    help: { type: "boolean", short: "h", default: false },
+  },
+});
+
+const cmd = positionals[0];
+if (!cmd || v.help) {
+  console.log(HELP);
+  process.exit(0);
+}
+
+const print = (x: unknown) => console.log(JSON.stringify(x, null, 2));
+const mark = { ok: "\u2713", warn: "!", fail: "\u2717" } as const;
+const line = (c: Check, pad = "  ") => console.log(`${pad}${mark[c.status]} ${c.label}${c.detail ? `\n${pad}    ${c.detail}` : ""}${c.fix && c.status !== "ok" ? `\n${pad}    fix: ${c.fix}` : ""}`);
+
+/* the setup commands run before a project exists */
+if (cmd === "init") {
+  const dir = positionals[1] ?? v.dir!;
+  let r;
+  try { r = init(dir, { site: v.site, starter: v.starter }); }
+  catch (e) { console.error((e as Error).message); process.exit(1); }
+  if (v.json) print(r);
+  else {
+    for (const f of r.created) console.log(`  + ${f}`);
+    for (const f of r.skipped) console.log(`  = ${f} (exists, left as it is)`);
+    const cd = dir === "." ? "" : `cd ${dir}, then `;
+    console.log(v.starter
+      ? `\nNext: ${cd}npm install and npm run doctor. Open the folder in Claude Code, Codex or Cursor: AGENTS.md tells the agent the rest.`
+      : `\nNext: put your exports into exports/ (see exports/README.md), then run \`${invocation().cli} doctor\`.`);
+  }
+  process.exit(0);
+}
+if (cmd === "doctor") {
+  const r = doctor(v.config);
+  if (v.json) { print(r); process.exit(r.ok ? 0 : 1); }
+  console.log("allbound doctor\n");
+  for (const c of r.checks) line(c);
+  console.log(`\n  sources ready  ${r.ready}/${r.total}`);
+  if (r.score !== undefined && r.decisions) console.log(`  audit score    ${r.score}/100 · ${r.decisions.ready} decisions ready, ${r.decisions.partial} partial, ${r.decisions.blocked} blocked`);
+  if (r.next.length) console.log(`  add next       ${r.next.join(" · ")}`);
+  console.log(`\n  Connect your agent:\n    ${r.mcp}`);
+  const failing = r.checks.some((c) => c.status === "fail");
+  const run = invocation().cli;
+  console.log(r.ok ? `\nReady. Run \`${run} audit\` or \`${run} report --out report.html\`.`
+    : failing ? "\nNot ready yet: fix the points marked \u2717, then run doctor again."
+    : "\nNot ready yet: no source has rows. Start with your CRM accounts export, then run doctor again.");
+  process.exit(r.ok ? 0 : 1);
+}
+
+if (cmd === "tracking") {
+  const r = await tracking(v.config, { site: v.site });
+  if (v.json) { print(r); process.exit(r.ok ? 0 : 1); }
+  console.log("allbound tracking\n");
+  if (r.site) {
+    console.log(`  Website · ${r.site.finalUrl ?? r.site.url}`);
+    for (const c of r.site.checks) line(c, "    ");
+  } else console.log("  Website · not checked: add --site your-domain.com, or \"site\" to allbound.config.json");
+  console.log("");
+  if (!r.exports) console.log("  Exports · no allbound.config.json here");
+  else if (!r.exports.checks.length) console.log("  Exports · no touches, costs or meetings with rows yet");
+  else { console.log("  Exports"); for (const c of r.exports.checks) line(c, "    "); }
+  console.log(r.findings ? `\n${r.findings} finding${r.findings === 1 ? "" : "s"}.` : "\nNothing to fix.");
+  if (r.site) console.log("The page source shows what loads first; tags inside a tag manager only show in its preview.\nFor a full GA4 + GTM plan built with your agent, see the open-source skill analytics-tracking-automation:\n  https://github.com/jtrackingai/analytics-tracking-automation");
+  process.exit(r.ok ? 0 : 1);
+}
+
+/* agents connect before a project exists: the server starts anyway and
+   says how to set one up, then opens the project once the config is there */
+if (cmd === "mcp") {
+  const base = existsSync(resolve(v.config)) ? process.cwd() : process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+  serve(resolve(base, v.config));
+} else await run(cmd);
+
+async function run(cmd: string) {
+const p = new Project(v.config);
+
+/* a much smaller export is usually a partial one: stop before anything reads it */
+if (["ask", "evolve", "accounts", "audience", "audit", "report"].includes(cmd) || (cmd === "memory" && positionals[1] === "sync") || (cmd === "lessons" && positionals[1] === "promote")) {
+  if (p.drops.length && !v["accept-drop"]) { console.error(dropMessage(p.drops)); process.exit(1); }
+  p.keepCounts();
+}
+
+switch (cmd) {
+  case "describe": {
+    if (v.json) { print(p.ontology); break; }
+    const o = p.ontology;
+    console.log(`v${o.version} · ${o.note}\n`);
+    for (const e of o.entities) console.log(`  ${e.name.padEnd(9)} ${Object.entries(e.fields).map(([f, t]) => `${f}:${t}`).join("  ")}`);
+    if (o.relations.length) console.log(`\n  relations    ${o.relations.map((r) => `${r.from}.${r.via} -> ${r.to}`).join("  ")}`);
+    if (o.constraints.length) console.log(`  constraints  ${o.constraints.map((c) => `${c.id} ${JSON.stringify(c.rule)}`).join("  ")}`);
+    break;
+  }
+  case "ask": {
+    if (!v.measure) { console.error("ask needs --measure, e.g. --measure Cost.amount"); process.exit(2); }
+    const where: Filter[] = [];
+    if (v.from) where.push({ field: v["date-field"]!, gte: v.from });
+    if (v.to) where.push({ field: v["date-field"]!, lt: v.to });
+    for (const w of v.where ?? []) {
+      const [field, eq] = w.split("=");
+      if (field && eq !== undefined) where.push({ field, eq });
+    }
+    const q: Query = { question: v.q, measure: v.measure, op: v.op as Query["op"], by: v.by, where };
+    const s = p.ask(q, "cli");
+    if (v.json) { print(s); break; }
+    if (!s.ok) {
+      console.log(`v${s.version} cannot answer yet. Missing:`);
+      for (const m of s.missing) console.log(`  - ${m.kind === "relation" ? `relation ${m.from} -> ${m.to}` : m.kind === "field" ? `${m.entity}.${m.field}` : `entity ${m.entity}`}`);
+      console.log("Logged. Run `allbound gaps` to see what keeps coming up.");
+      process.exitCode = 1;
+      break;
+    }
+    console.log(`v${s.version} · touched ${s.touched.fields.join(", ")}`);
+    console.table(s.rows);
+    break;
+  }
+  case "gaps": {
+    const g = p.gaps(Number(v.min ?? 2));
+    if (v.json) { print(g); break; }
+    if (!g.length) console.log("No recurring gaps.");
+    for (const x of g) {
+      const m = x.missing;
+      const label = m.kind === "relation" ? `relation ${m.from} -> ${m.to}` : m.kind === "field" ? `${m.entity}.${m.field}` : `entity ${m.entity}`;
+      console.log(`${String(x.count).padStart(3)}x  ${label}${x.questions[0] ? `   e.g. "${x.questions[0]}"` : ""}`);
+    }
+    break;
+  }
+  case "evolve": {
+    const steps = p.evolve({ commit: v.commit, minCount: Number(v.min ?? 2) });
+    if (v.json) { print(steps); break; }
+    if (!steps.length) console.log("Nothing to change. The ontology answers what is being asked.");
+    for (const s of steps) {
+      if (s.needs_data) { console.log(`  ·  needs data: ${s.needs_data}`); continue; }
+      const mark = s.evaluation!.accept ? (s.committed !== undefined ? `v${s.committed}` : "ok") : "no";
+      console.log(`  ${mark.padEnd(4)} ${s.change!.op} · ${s.evaluation!.why}\n       ${s.change!.reason}`);
+    }
+    if (!v.commit && steps.some((s) => s.evaluation?.accept)) console.log("\nDry run. Re-run with --commit to accept.");
+    break;
+  }
+  case "history": {
+    const h = p.history();
+    if (v.json) { print(h); break; }
+    for (const x of h) console.log(`  v${x.version}  ${x.at.slice(0, 16).replace("T", " ")}  ${x.note}`);
+    break;
+  }
+  case "accounts": {
+    const r = rankAccounts(p.ontology, p.store, { days: Number(v.days ?? 30), minSignals: Number(v.min ?? 2), now: v.now }).slice(0, Number(v.limit ?? 20));
+    if (v.json) { print(r); break; }
+    for (const a of r) console.log(`${String(a.score).padStart(5)}  ${a.name.padEnd(24)} ${a.why}\n       outbound: ${a.next.outbound}\n       inbound:  ${a.next.inbound}\n       ads:      ${a.next.ads}`);
+    if (!r.length) {
+      /* an empty list must say why, or it reads as "nothing to do" */
+      const days = Number(v.days ?? 30), min = Number(v.min ?? 2);
+      const newest = p.store.rows(p.ontology, "Signal").map((s) => String(s.date ?? "")).filter(Boolean).sort().at(-1);
+      console.log(newest
+        ? `No account has ${min} or more signals in the last ${days} days. Newest signal: ${newest}.\nAdd a fresh signals export, or widen the window: accounts --days 90 --min 1`
+        : "No signals yet. Add exports/signals.csv (website visits, intent, job changes) and run it again.");
+    }
+    break;
+  }
+  case "audience": {
+    const r = rankAccounts(p.ontology, p.store, { days: Number(v.days ?? 30), minSignals: Number(v.min ?? 2), now: v.now });
+    const rows = audience(p.ontology, p.store, r);
+    const csv = "account_id,email_sha256\n" + rows.map((x) => `${x.account_id},${x.email_sha256}`).join("\n") + "\n";
+    if (v.out) { writeFileSync(v.out, csv); console.log(`${rows.length} hashed contacts from ${r.length} accounts -> ${v.out}`); }
+    else process.stdout.write(csv);
+    break;
+  }
+  case "audit": {
+    const a = audit(p.ontology, p.store, { now: v.now });
+    if (v.json) { print(a); break; }
+    console.log(`score ${a.score}/100 · v${a.version} · ${a.period.from} to ${a.period.to}\n`);
+    for (const x of a.processes) console.log(`  ${x.label.padEnd(12)} ${"█".repeat(Math.round(x.score / 5)).padEnd(20, "·")} ${String(x.score).padStart(3)}%  ${x.ready}/${x.total} ready`);
+    console.log("");
+    for (const d of a.decisions) console.log(`  ${d.status.padEnd(8)} ${d.decision}${d.missing.length ? `\n           needs ${d.missing.map(missingLabel).join(", ")}` : ""}`);
+    if (a.insights.length) { console.log(""); for (const i of a.insights) console.log(`  · ${i.headline}`); }
+    if (a.next.length) { console.log("\nAdd next:"); for (const u of a.next.slice(0, 5)) console.log(`  ${u.label.padEnd(24)} unlocks ${u.unlocks.length}`); }
+    break;
+  }
+  case "report": {
+    const a = audit(p.ontology, p.store, { now: v.now });
+    const html = renderReport(a);
+    if (v.out) { writeFileSync(v.out, html); console.log(`report written to ${v.out} (score ${a.score}/100)`); }
+    else process.stdout.write(html);
+    break;
+  }
+  case "lessons": {
+    const sub = positionals[1] ?? "list";
+    const conf = () => (v.confidence === undefined ? undefined : Number(v.confidence));
+    const tag = (l: FullLesson) => `${l.kind}, ${l.source.replace("_", " ")}, ${l.confidence.toFixed(1)}`;
+    const synced = memoryConfig(p.config) ? " `allbound memory sync` sends it to memory." : "";
+    try {
+      if (sub === "list") {
+        const all = p.lessons.all();
+        const st = lessonStats(all);
+        if (v.json) { print(all); break; }
+        const drafts = all.filter((l) => l.status === "draft"), approved = all.filter((l) => l.status === "approved");
+        if (!drafts.length && !approved.length) console.log('No lessons yet. Agents propose them over MCP (propose_lesson); add your own with `allbound lessons add --q "..."`; `allbound lessons promote` looks for them in your exports.');
+        if (drafts.length) {
+          console.log(`Drafts, waiting for a person (${drafts.length})`);
+          for (const l of drafts) console.log(`  ${l.id}  ${l.content}\n            ${l.by}, ${l.at.slice(0, 10)} · ${tag(l)}${l.context ? ` · ${l.context}` : ""}`);
+          console.log('  Approve with `allbound lessons approve <id>`, reject with `allbound lessons reject <id>`, or correct with `reject <id> --fix "..."`.\n');
+        }
+        if (approved.length) {
+          console.log(`Approved (${st.approved}: ${st.rules} rules, ${st.playbooks} playbooks)`);
+          for (const l of approved) console.log(`  ${l.id}  ${l.content}  (${tag(l)})`);
+        }
+        if (st.corrections) {
+          console.log(`\nCorrections ${st.corrections} · given again although a lesson already said it: ${st.repeated.length}`);
+          for (const r of st.repeated) console.log(`  ${r.id} repeats ${r.same_as}: check that agents call list_lessons with a topic before this kind of work.`);
+        }
+        for (const c of st.conflicts) console.log(`\n! ${c.a} and ${c.b} may contradict (${c.why}). Retire the stale one: \`allbound lessons reject <id>\`.`);
+      } else if (sub === "add") {
+        if (!v.q) { console.error('lessons add needs --q "the lesson"'); process.exit(2); }
+        const before = p.lessons.all();
+        const l = p.lessons.add(v.q, { by: "person", approved: true, kind: v.kind as LessonKind | undefined, source: v.correction ? "correction" : undefined, confidence: conf() });
+        console.log(`Kept as ${l.id} (${tag(l)}).${synced}`);
+        if (v.correction) {
+          const rep = lessonStats([...before, l]).repeated.find((r) => r.id === l.id);
+          if (rep) console.log(`Lesson ${rep.same_as} already said this, so this counts as a repeated correction. Agents had the rule and did not apply it: make sure they call list_lessons with a topic first.`);
+        }
+      } else if (sub === "approve" || sub === "reject") {
+        const id = positionals[2];
+        if (!id) { console.error(`lessons ${sub} needs the id, e.g. \`allbound lessons ${sub} 3f9a01bc\``); process.exit(2); }
+        if (sub === "reject" && v.fix) {
+          const { retired, lesson } = p.lessons.correct(id, v.fix);
+          console.log(`Rejected ${retired.id} and kept the correction as ${lesson.id} (${tag(lesson)}). Agents see it in list_lessons now.${synced}`);
+          break;
+        }
+        const l = p.lessons.decide(id, sub === "approve" ? "approved" : "rejected", { confidence: conf() });
+        console.log(l.status === "approved" ? `Approved ${l.id} (${tag(l)}). Agents see it in list_lessons now.${synced}` : `Rejected ${l.id}. Agents proposing it again get "rejected" back.`);
+      } else if (sub === "promote") {
+        const all = outcomeCandidates(p.ontology, p.store, { minAccounts: Number(v.min ?? 5) });
+        const fresh = newCandidates(all, p.lessons.all());
+        if (v.write) for (const c of fresh) p.lessons.add(c.content, { by: "allbound (promote)", context: c.context, kind: c.kind, source: c.source, confidence: c.confidence, key: c.key });
+        if (v.json) { print({ candidates: fresh, already_seen: all.length - fresh.length, written: v.write }); break; }
+        if (!fresh.length) console.log(all.length ? `Nothing new: the ${all.length} outcome${all.length === 1 ? " is" : "s are"} already drafted, approved or rejected.` : `No outcome is clear enough yet. A lesson needs, in one segment, a channel that booked meetings next to one that booked none, each with ${Number(v.min ?? 5)} or more accounts touched.`);
+        for (const c of fresh) console.log(`  ${c.confidence.toFixed(1)}  ${c.content}`);
+        if (fresh.length) console.log(v.write ? `\n${fresh.length} draft${fresh.length === 1 ? "" : "s"} saved. A person approves each with \`allbound lessons approve <id>\`.` : "\nDry run. Re-run with --write to save them as drafts.");
+      } else if (sub === "recall") {
+        const r = recall(p.lessons.all(), { topic: v.topic, kind: v.kind as LessonKind | undefined });
+        if (v.json) { print(r); break; }
+        if (!r.lessons.length) console.log("No approved lessons yet: agents get nothing to rely on.");
+        for (const l of r.lessons) console.log(`  ${l.id}  ${l.content}  (${l.kind}, ${l.confidence.toFixed(1)})`);
+        console.log(`\n${r.lessons.length} served${v.topic ? `, ${r.matched} matching "${v.topic}"` : ""}${r.held_back ? `, ${r.held_back} held back (lower confidence, over the size budget, or a duplicate)` : ""}.`);
+      } else { console.error(`Unknown lessons command "${sub}".`); process.exit(2); }
+    } catch (e) {
+      console.error((e as Error).message);
+      process.exit(2);
+    }
+    break;
+  }
+  case "memory": {
+    const cfg = memoryConfig(p.config);
+    const sub = positionals[1] ?? "status";
+    if (!cfg) {
+      console.error('Memory is off. Run a Hindsight server and add "memory": { "url": "http://localhost:8888", "bank": "allbound" } to allbound.config.json (or set HINDSIGHT_URL). See docs/memory.md.');
+      process.exit(sub === "status" ? 0 : 2);
+    }
+    const mem = new Memory(cfg);
+    const needQ = () => { if (!v.q) { console.error(`memory ${sub} needs --q "..."`); process.exit(2); } return v.q; };
+    try {
+      if (sub === "status") {
+        const h = await mem.health();
+        if (v.json) print({ ...cfg, apiKey: cfg.apiKey ? "set" : undefined, health: h });
+        else console.log(`\u2713 Hindsight at ${cfg.url} · bank ${cfg.bank}${cfg.apiKey ? " · API key set" : ""}`);
+      } else if (sub === "sync") {
+        const outcomes = outcomeItems(p.ontology, p.store), misses = missItems(p.trajectories()), lessons = lessonItems(p.lessons.all());
+        await mem.retain([...outcomes, ...misses, ...lessons], { wait: v.wait });
+        if (v.json) print({ outcomes: outcomes.length, misses: misses.length, lessons: lessons.length });
+        else console.log(`${outcomes.length} account outcomes, ${misses.length} agent misses and ${lessons.length} approved lessons sent to bank ${cfg.bank}${v.wait ? "" : " (processing in the background)"}. Re-running updates them in place.`);
+      } else if (sub === "recall") {
+        const r = await mem.recall(needQ());
+        if (v.json) print(r);
+        else for (const x of r) console.log(`  · ${x.text}${x.occurred_start ? `  (${x.occurred_start.slice(0, 10)})` : ""}`);
+      } else if (sub === "reflect") {
+        const r = await mem.reflect(needQ());
+        if (v.json) print(r); else console.log(r.abstained ? "Not enough evidence yet." : r.text);
+      } else if (sub === "learnings") {
+        const rows = await learnings(mem);
+        const md = learningsMarkdown(cfg.bank, rows);
+        if (v.json) print(rows);
+        else if (v.out) { writeFileSync(v.out, md); console.log(`learnings written to ${v.out}. Review the diff before acting on it.`); }
+        else console.log(md);
+      } else { console.error(`Unknown memory command "${sub}".`); process.exit(2); }
+    } catch (e) {
+      const err = e as Error & { reached?: boolean };
+      console.error(err.reached ? err.message : `${err.message}\nIs the Hindsight server running at ${cfg.url}? \`allbound memory status\` checks it.`);
+      process.exit(1);
+    }
+    break;
+  }
+  default:
+    console.error(`Unknown command "${cmd}".\n\n${HELP}`);
+    process.exit(2);
+}
+}

@@ -1,0 +1,13 @@
+id,account_id,date,source
+mtg_1,acc_03,2026-05-15,google_ads
+mtg_2,acc_09,2026-05-16,events
+mtg_3,acc_09,2026-06-13,events
+mtg_4,acc_07,2026-06-08,linkedin_ads
+mtg_5,acc_01,2026-03-03,google_ads
+mtg_6,acc_06,2026-01-22,linkedin_dm
+mtg_7,acc_07,2026-06-04,events
+mtg_8,acc_12,2026-06-07,linkedin_ads
+mtg_9,acc_05,2026-06-19,linkedin_dm
+mtg_10,acc_05,2026-06-08,email
+mtg_11,acc_07,2026-03-21,linkedin_ads
+mtg_12,acc_10,2026-05-11,google_ads

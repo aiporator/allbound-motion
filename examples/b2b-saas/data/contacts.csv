@@ -1,0 +1,28 @@
+id,company_id,full_name,title,email
+con_1,acc_01,Eva Beispiel,CMO,eva.0@nordlicht.example
+con_2,acc_02,Anna Beispiel,VP Sales,anna.0@brennwerk.example
+con_3,acc_02,Greta Beispiel,Head of Growth,greta.1@brennwerk.example
+con_4,acc_03,David Beispiel,CMO,david.0@talwerk.example
+con_5,acc_03,Anna Beispiel,CMO,anna.1@talwerk.example
+con_6,acc_03,Greta Beispiel,CMO,greta.2@talwerk.example
+con_7,acc_04,Ivo Beispiel,Demand Gen Manager,ivo.0@kranich.example
+con_8,acc_05,Jana Beispiel,VP Sales,jana.0@feldmark.example
+con_9,acc_05,Karl Beispiel,RevOps Lead,karl.1@feldmark.example
+con_10,acc_06,Lea Beispiel,Head of Marketing,lea.0@lindgrün.example
+con_11,acc_06,Karl Beispiel,VP Sales,karl.1@lindgrün.example
+con_12,acc_06,Anna Beispiel,RevOps Lead,anna.2@lindgrün.example
+con_13,acc_07,Anna Beispiel,Head of Marketing,anna.0@ostwind.example
+con_14,acc_08,Lea Beispiel,VP Sales,lea.0@silberfluss.example
+con_15,acc_08,David Beispiel,CMO,david.1@silberfluss.example
+con_16,acc_09,Ivo Beispiel,CMO,ivo.0@hafenkante.example
+con_17,acc_09,Jana Beispiel,CMO,jana.1@hafenkante.example
+con_18,acc_09,Hanna Beispiel,Head of Marketing,hanna.2@hafenkante.example
+con_19,acc_10,David Beispiel,Head of Marketing,david.0@bergquelle.example
+con_20,acc_11,Karl Beispiel,Demand Gen Manager,karl.0@morgenrot.example
+con_21,acc_11,Clara Beispiel,Head of Growth,clara.1@morgenrot.example
+con_22,acc_12,Clara Beispiel,RevOps Lead,clara.0@weitblick.example
+con_23,acc_12,Anna Beispiel,Head of Marketing,anna.1@weitblick.example
+con_24,acc_12,Ben Beispiel,RevOps Lead,ben.2@weitblick.example
+con_25,acc_13,Greta Beispiel,Demand Gen Manager,greta.0@sternhagel.example
+con_26,acc_14,Felix Beispiel,RevOps Lead,felix.0@uferweg.example
+con_27,acc_14,Eva Beispiel,CMO,eva.1@uferweg.example

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "allbound": {
+      "command": "node",
+      "args": ["node_modules/allbound-motion/dist/cli.js", "mcp", "--config", "allbound.config.json"]
+    }
+  }
+}

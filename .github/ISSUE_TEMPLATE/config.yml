@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security report
+    url: https://github.com/aiporator/allbound-motion/blob/main/SECURITY.md
+    about: Please report vulnerabilities by email, not as a public issue.
+  - name: Want it built into your stack?
+    url: https://www.aiporate.com/demo
+    about: Book a live demo with Aiporate.

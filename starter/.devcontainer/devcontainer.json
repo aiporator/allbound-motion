@@ -1,0 +1,6 @@
+{
+  "name": "Allbound Motion",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm install --no-audit --no-fund && npm run setup && (npm run doctor || true)",
+  "customizations": { "vscode": { "extensions": ["ms-vscode.live-server"] } }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "allbound-starter",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Dein Allbound-System auf deinen eigenen Exporten: Outbound, Inbound und Ads auf einer Liste, in deinem Repository.",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "setup": "allbound init",
+    "doctor": "allbound doctor",
+    "tracking": "allbound tracking",
+    "audit": "allbound audit",
+    "report": "allbound report --out report.html",
+    "accounts": "allbound accounts --days 30 --min 2",
+    "audience": "allbound audience --out audience.csv",
+    "review": "allbound gaps && allbound evolve",
+    "evolve:commit": "allbound evolve --commit",
+    "lessons": "allbound lessons",
+    "lessons:promote": "allbound lessons promote",
+    "mcp": "allbound mcp"
+  },
+  "dependencies": {
+    "allbound-motion": "https://www.aiporate.com/allbound/allbound-motion-0.6.1.tgz"
+  }
+}

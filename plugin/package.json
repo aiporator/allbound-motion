@@ -1,0 +1,7 @@
+{
+  "name": "allbound-motion",
+  "version": "0.6.1",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0"
+}

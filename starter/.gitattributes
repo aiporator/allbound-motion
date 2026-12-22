@@ -1,0 +1,2 @@
+# allbound: append-only logs merge without conflicts
+.allbound/*.jsonl merge=union

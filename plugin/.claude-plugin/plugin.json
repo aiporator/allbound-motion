@@ -1,0 +1,17 @@
+{
+  "name": "allbound-motion",
+  "displayName": "Allbound Motion",
+  "version": "0.6.1",
+  "description": "Which accounts to work this week, from your own exports. One list for outbound, inbound and ads, with the reason and the next step. Agents propose, a person approves.",
+  "author": { "name": "Aiporate", "email": "start@aiporate.com", "url": "https://www.aiporate.com" },
+  "homepage": "https://www.aiporate.com",
+  "repository": "https://github.com/aiporator/allbound-motion",
+  "license": "Apache-2.0",
+  "keywords": ["gtm", "outbound", "inbound", "ads", "abm", "revops", "marketing-ops", "mcp"],
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/aiporator/allbound-motion#readme",
+  "supportUrl": "https://github.com/aiporator/allbound-motion/issues",
+  "privacyPolicyUrl": "https://www.aiporate.com/privacy",
+  "termsOfServiceUrl": "https://www.aiporate.com/terms",
+  "mcpServers": "./.mcp.json"
+}

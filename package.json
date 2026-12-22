@@ -1,0 +1,27 @@
+{
+  "name": "allbound-motion",
+  "version": "0.6.1",
+  "description": "An evolving GTM ontology for outbound, inbound and ads. Agents query it, their gaps become small versioned changes, every change is evaluated before it ships.",
+  "license": "Apache-2.0",
+  "author": "Aiporate <start@aiporate.com> (https://www.aiporate.com)",
+  "homepage": "https://www.aiporate.com/setup",
+  "repository": { "type": "git", "url": "git+https://github.com/aiporator/allbound-motion.git" },
+  "bugs": { "url": "https://github.com/aiporator/allbound-motion/issues" },
+  "keywords": ["gtm", "ontology", "mcp", "agents", "outbound", "inbound", "abm", "marketing-ops", "revops", "claude"],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "bin": { "allbound": "./dist/cli.js" },
+  "files": ["dist", "src", "starter", "examples", "docs", "skills", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "demo": "npm run build && node examples/demo.mjs",
+    "sync-starter": "node scripts/sync-starter.mjs",
+    "build-plugin": "npm run build && node scripts/build-plugin.mjs"
+  },
+  "devDependencies": { "typescript": "^5.9.0", "@types/node": "^22.0.0" }
+}

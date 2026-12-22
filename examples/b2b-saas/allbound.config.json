@@ -1,0 +1,11 @@
+{
+  "sources": [
+    { "name": "crm_accounts", "path": "data/accounts.csv", "entity": "Account" },
+    { "name": "crm_contacts", "path": "data/contacts.csv", "entity": "Contact" },
+    { "name": "signals", "path": "data/signals.csv", "entity": "Signal" },
+    { "name": "touches", "path": "data/touches.csv", "entity": "Touch" },
+    { "name": "finance_costs", "path": "data/costs.csv", "entity": "Cost" },
+    { "name": "meetings", "path": "data/meetings.csv", "entity": "Meeting" },
+    { "name": "crm_revenue", "path": "data/revenue.csv", "entity": "Revenue" }
+  ]
+}

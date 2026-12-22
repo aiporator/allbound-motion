@@ -1,0 +1,23 @@
+{
+  "name": "aiporate",
+  "description": "Allbound Motion by Aiporate: one list for outbound, inbound and ads, in your own stack.",
+  "owner": {
+    "name": "Aiporate",
+    "email": "start@aiporate.com"
+  },
+  "plugins": [
+    {
+      "name": "allbound-motion",
+      "source": "./plugin",
+      "description": "Which accounts to work this week, from your own exports. One list for outbound, inbound and ads.",
+      "category": "marketing",
+      "tags": [
+        "gtm",
+        "mcp",
+        "outbound",
+        "ads",
+        "revops"
+      ]
+    }
+  ]
+}

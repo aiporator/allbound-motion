@@ -1,0 +1,38 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run demo
+      - name: setup commands on a fresh folder
+        run: |
+          d=$(mktemp -d)
+          node dist/cli.js init --dir "$d"
+          node dist/cli.js doctor --config "$d/allbound.config.json" || true
+          cp examples/b2b-saas/data/*.csv "$d/exports/"
+          node dist/cli.js doctor --config "$d/allbound.config.json"
+          node dist/cli.js tracking --config "$d/allbound.config.json"
+      - name: starter folder
+        run: |
+          d=$(mktemp -d)/team
+          node dist/cli.js init --starter --site example.com "$d"
+          test -f "$d/AGENTS.md" && test -f "$d/.mcp.json" && test -f "$d/.claude/skills/allbound-setup/SKILL.md" && test -f "$d/.gitignore"
+          node -e "const p=require('$d/package.json'); if(!p.dependencies['allbound-motion'].endsWith('-'+require('./package.json').version+'.tgz')) process.exit(1)"
+      - name: plugin manifests and skills
+        run: |
+          npm run build-plugin && git diff --exit-code -- plugin
+          node -e "for (const f of ['.claude-plugin/marketplace.json','plugin/.claude-plugin/plugin.json','plugin/.mcp.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
+          for d in skills/*/; do n=$(basename "$d"); grep -q "^name: $n$" "$d/SKILL.md" || { echo "skill $n: name must match folder"; exit 1; }; grep -q "Use when" "$d/SKILL.md" || { echo "skill $n: description needs a 'Use when'"; exit 1; }; done
