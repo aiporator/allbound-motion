@@ -1,6 +1,6 @@
 ---
 name: allbound-accounts
-description: Produce the Allbound list of accounts with stacked buying signals and the next step per channel, and export matched audiences for ads. Use when someone asks which accounts to work this week, who is in market, or for a LinkedIn or Meta matched audience.
+description: "Produce the Allbound list of accounts with stacked buying signals and the next step per channel, and export matched audiences for ads. Use when someone asks which accounts to work this week, who is in market, or for a LinkedIn or Meta matched audience."
 ---
 
 # Allbound accounts
@@ -8,7 +8,7 @@ description: Produce the Allbound list of accounts with stacked buying signals a
 ## Running the commands
 
 - In a project made from the starter (`allbound-motion` is in its package.json): `npx allbound <command>` or the npm scripts (`npm run doctor`, `npm run tracking`, ...) use the installed copy.
-- Anywhere else: `npx -y https://www.aiporate.com/allbound/allbound-motion-0.6.1.tgz <command>`.
+- Anywhere else: `npx -y https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz <command>`.
 - Never run a bare `npx allbound` outside such a project: that name is not on npm, so it would fetch whatever someone else publishes under it.
 
 ## Requirements

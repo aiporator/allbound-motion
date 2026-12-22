@@ -28,6 +28,8 @@ Run `npm test` before you say a change works. Node 20 or newer.
 | `skills/` | the three agent skills; copied into the starter |
 | `starter/` | the starter template `init --starter` lays out; `npm run sync-starter` copies the skills into it |
 | `plugin/` | the Claude plugin. By hand: `README.md`, `.mcp.json`, `.claude-plugin/`. The rest is built by `npm run build-plugin`; never edit it. |
+| `directory/` | the Claude directory plugin: text only, no program, uses the hosted server. Written by hand; `npm run build-plugin` sets its version. |
+| `src/hosted.ts` | the hosted server's tools. No files, no logs, no storage, no people. `www.aiporate.com/api/allbound` serves it. |
 | `test/` | `node:test`, one file per area; `helpers.mjs` copies the example project to a temp folder |
 
 ## Promises every change keeps

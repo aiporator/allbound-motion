@@ -1,5 +1,7 @@
 # MCP server
 
+> This page covers the local server. The hosted one, for the plugin in `directory/`, is described in [its README](../directory/README.md).
+
 `allbound mcp` speaks the Model Context Protocol over stdio, newline-delimited JSON-RPC 2.0, protocol version `2025-06-18`. No network port, no dependencies.
 
 ## Connect
@@ -7,7 +9,7 @@
 Claude Code:
 
 ```bash
-claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.6.1.tgz mcp --config /abs/path/allbound.config.json
+claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz mcp --config /abs/path/allbound.config.json
 ```
 
 Claude Desktop, Cursor and other clients:
@@ -15,7 +17,7 @@ Claude Desktop, Cursor and other clients:
 ```json
 {
   "mcpServers": {
-    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.6.1.tgz", "mcp", "--config", "/abs/path/allbound.config.json"] }
+    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz", "mcp", "--config", "/abs/path/allbound.config.json"] }
   }
 }
 ```

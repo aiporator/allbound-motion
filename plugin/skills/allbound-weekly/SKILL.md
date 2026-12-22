@@ -1,6 +1,6 @@
 ---
 name: allbound-weekly
-description: Run the weekly Allbound review: what agents could not answer, the proposed ontology changes with their evaluations, and the audit after. Use when someone asks for the weekly review, what changed, what the ontology is missing, or to evolve it.
+description: "Run the weekly Allbound review: what agents could not answer, the proposed ontology changes with their evaluations, and the audit after. Use when someone asks for the weekly review, what changed, what the ontology is missing, or to evolve it."
 ---
 
 # Allbound weekly review

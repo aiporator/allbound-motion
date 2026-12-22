@@ -31,7 +31,7 @@ Am schnellsten: Sag deinem Agenten (Claude Code, Codex, Cursor) **„Richte Allb
 
 1. **Ordner anlegen.** Im Terminal:
    ```bash
-   npx -y https://www.aiporate.com/allbound/allbound-motion-0.6.1.tgz init --starter --site deine-domain.de mein-allbound
+   npx -y https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz init --starter --site deine-domain.de mein-allbound
    cd mein-allbound && npm install
    ```
    Hast du diesen Ordner schon (als Kopie oder Vorlage)? Dann nur `npm install` und `npm run setup`.

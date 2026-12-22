@@ -1,6 +1,6 @@
 ---
 name: allbound-setup
-description: Set up Allbound Motion on a team's own exports and check what is still missing. Use when someone wants to start with Allbound Motion, asks which data or exports they need, or when `allbound doctor` reports problems.
+description: "Set up Allbound Motion on a team's own exports and check what is still missing. Use when someone wants to start with Allbound Motion, asks which data or exports they need, or when `allbound doctor` reports problems."
 ---
 
 # Allbound setup

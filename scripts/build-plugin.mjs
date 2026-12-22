@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Build plugin/, the folder submitted to the Claude directory. It carries the
+/* Build plugin/, the plugin installed from this repository. It carries the
    compiled engine itself, so installing it fetches and launches nothing.
    Written by hand: plugin/README.md, .mcp.json, .claude-plugin/.
    Built here, never edited: plugin/dist, skills, package.json, LICENSE, NOTICE.
@@ -44,6 +44,10 @@ for (const name of readdirSync(join(root, "skills"))) {
   writeFileSync(join(out, "skills", name, "SKILL.md"), s);
 }
 
-const manifest = join(out, ".claude-plugin", "plugin.json");
-writeFileSync(manifest, readFileSync(manifest, "utf8").replace(/"version": "[^"]*"/, `"version": "${version}"`));
-console.log(`plugin ${version} -> plugin/`);
+/* directory/ is written by hand: text only, no program. It shares version and license. */
+for (const dir of [out, join(root, "directory")]) {
+  const manifest = join(dir, ".claude-plugin", "plugin.json");
+  writeFileSync(manifest, readFileSync(manifest, "utf8").replace(/"version": "[^"]*"/, `"version": "${version}"`));
+}
+copyFileSync(join(root, "LICENSE"), join(root, "directory", "LICENSE"));
+console.log(`plugin ${version} -> plugin/, directory/`);

@@ -1,6 +1,6 @@
 ---
 name: allbound-setup
-description: Set up Allbound Motion on a team's own exports and check what is still missing. Use when someone wants to start with Allbound Motion, asks which data or exports they need, or when `allbound doctor` reports problems.
+description: "Set up Allbound Motion on a team's own exports and check what is still missing. Use when someone wants to start with Allbound Motion, asks which data or exports they need, or when `allbound doctor` reports problems."
 ---
 
 # Allbound setup
@@ -8,7 +8,7 @@ description: Set up Allbound Motion on a team's own exports and check what is st
 ## Running the commands
 
 - In a project made from the starter (`allbound-motion` is in its package.json): `npx allbound <command>` or the npm scripts (`npm run doctor`, `npm run tracking`, ...) use the installed copy.
-- Anywhere else: `npx -y https://www.aiporate.com/allbound/allbound-motion-0.6.1.tgz <command>`.
+- Anywhere else: `npx -y https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz <command>`.
 - Never run a bare `npx allbound` outside such a project: that name is not on npm, so it would fetch whatever someone else publishes under it.
 
 ## Requirements

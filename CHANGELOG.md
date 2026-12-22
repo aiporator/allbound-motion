@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 · 2026-12-22
+
+- New `directory/`: a Claude plugin without any program in it, for the Claude directory. Its three skills use a hosted server at `https://www.aiporate.com/api/allbound` with four read-only tools: `check_exports`, `rank_accounts`, `compare_channels` and `show_example`.
+- `src/hosted.ts` is that server's code. It calculates in memory, stores and logs nothing, and refuses values that hold an email address.
+- The local version in `plugin/` is unchanged and still sends nothing to Aiporate.
+- Fixed: the description of the `allbound-weekly` skill was cut off by a colon, so Claude could miss when to use it.
+
 ## 0.6.1 · 2026-12-22
 
 - The Claude plugin has its own folder, `plugin/`, and carries the compiled engine: installing it downloads and launches nothing. `npm run build-plugin` rebuilds it from `src/` and `skills/`.

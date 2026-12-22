@@ -20,6 +20,6 @@
     "mcp": "allbound mcp"
   },
   "dependencies": {
-    "allbound-motion": "https://www.aiporate.com/allbound/allbound-motion-0.6.1.tgz"
+    "allbound-motion": "https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz"
   }
 }

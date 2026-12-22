@@ -33,6 +33,6 @@ jobs:
           node -e "const p=require('$d/package.json'); if(!p.dependencies['allbound-motion'].endsWith('-'+require('./package.json').version+'.tgz')) process.exit(1)"
       - name: plugin manifests and skills
         run: |
-          npm run build-plugin && git diff --exit-code -- plugin
-          node -e "for (const f of ['.claude-plugin/marketplace.json','plugin/.claude-plugin/plugin.json','plugin/.mcp.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
-          for d in skills/*/; do n=$(basename "$d"); grep -q "^name: $n$" "$d/SKILL.md" || { echo "skill $n: name must match folder"; exit 1; }; grep -q "Use when" "$d/SKILL.md" || { echo "skill $n: description needs a 'Use when'"; exit 1; }; done
+          npm run build-plugin && git diff --exit-code -- plugin directory
+          node -e "for (const f of ['.claude-plugin/marketplace.json','plugin/.claude-plugin/plugin.json','plugin/.mcp.json','directory/.claude-plugin/plugin.json','directory/.mcp.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
+          for d in skills/*/ directory/skills/*/; do n=$(basename "$d"); grep -q "^name: $n$" "$d/SKILL.md" || { echo "skill $n: name must match folder"; exit 1; }; grep -q "Use when" "$d/SKILL.md" || { echo "skill $n: description needs a 'Use when'"; exit 1; }; done

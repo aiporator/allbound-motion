@@ -1,6 +1,6 @@
 ---
 name: allbound-accounts
-description: Produce the Allbound list of accounts with stacked buying signals and the next step per channel, and export matched audiences for ads. Use when someone asks which accounts to work this week, who is in market, or for a LinkedIn or Meta matched audience.
+description: "Produce the Allbound list of accounts with stacked buying signals and the next step per channel, and export matched audiences for ads. Use when someone asks which accounts to work this week, who is in market, or for a LinkedIn or Meta matched audience."
 ---
 
 # Allbound accounts
