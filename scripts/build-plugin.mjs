@@ -4,7 +4,7 @@
    Written by hand: plugin/README.md, .mcp.json, .claude-plugin/.
    Built here, never edited: plugin/dist, skills, package.json, LICENSE, NOTICE.
    Run `npm run build-plugin` after any change to src/ or skills/. */
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,7 +14,10 @@ const { version, license } = JSON.parse(readFileSync(join(root, "package.json"),
 
 for (const d of ["dist", "skills"]) rmSync(join(out, d), { recursive: true, force: true });
 mkdirSync(join(out, "dist"), { recursive: true });
-for (const f of readdirSync(join(root, "dist"))) if (f.endsWith(".js")) copyFileSync(join(root, "dist", f), join(out, "dist", f));
+for (const f of readdirSync(join(root, "dist"))) if (f.endsWith(".js")) {
+  copyFileSync(join(root, "dist", f), join(out, "dist", f));
+  chmodSync(join(out, "dist", f), 0o644); // same mode on every machine
+}
 for (const f of ["LICENSE", "NOTICE"]) copyFileSync(join(root, f), join(out, f));
 /* tells Node the files are ES modules, and the engine its version */
 writeFileSync(join(out, "package.json"), JSON.stringify({ name: "allbound-motion", version, private: true, type: "module", license }, null, 2) + "\n");
