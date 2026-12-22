@@ -51,15 +51,15 @@ You need Node 20 or newer. No API key, no account with us.
 **A starter folder**, your own repository with scripts, agent guide and skills:
 
 ```bash
-npx -y https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz init --starter --site your-domain.com my-allbound
+npx -y https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz init --starter --site your-domain.com my-allbound
 cd my-allbound && npm install && npm run doctor
 ```
 
 **Any folder**, on exports you already have:
 
 ```bash
-npx -y https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz init
-npx -y https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz doctor
+npx -y https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz init
+npx -y https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz doctor
 ```
 
 **Just looking?** This runs everything on fictional data:
@@ -247,7 +247,7 @@ $ npm run doctor
 <summary><b>Commands and config</b></summary>
 
 ```bash
-npm install https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz
+npm install https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz
 ```
 
 `allbound.config.json` names your sources and the entity each one feeds:
@@ -288,7 +288,7 @@ Commit `.allbound/` to git. Your ontology's history is then your repository's hi
 <summary><b>Connect Claude Desktop, Cursor or your own agent (MCP)</b></summary>
 
 ```bash
-claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz mcp --config /path/to/allbound.config.json
+claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz mcp --config /path/to/allbound.config.json
 ```
 
 In a starter folder Claude Code finds the server by itself (`.mcp.json`) and the three skills in `.claude/skills/` (`allbound-setup`, `allbound-weekly`, `allbound-accounts`).
@@ -298,7 +298,7 @@ Claude Desktop or Cursor (`mcpServers` in the client's config):
 ```json
 {
   "mcpServers": {
-    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz", "mcp", "--config", "/path/to/allbound.config.json"] }
+    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz", "mcp", "--config", "/path/to/allbound.config.json"] }
   }
 }
 ```

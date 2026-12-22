@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 · 2026-12-22
+
+- The plugin in `directory/` now covers the whole loop in five skills: `allbound-setup`, `allbound-icp` (who fits, from won and lost deals), `allbound-week` (the plan for this week on one page, replaces `allbound-accounts` there), `allbound-channels` and `allbound-lessons` (lessons a person approves, in a text file the team owns).
+- The hosted server has a fifth tool, `compare_segments`: win rate per company trait against all other deals. It says when there are too few deals to rely on it.
+
 ## 0.7.0 · 2026-12-22
 
 - New `directory/`: a Claude plugin without any program in it, for the Claude directory. Its three skills use a hosted server at `https://www.aiporate.com/api/allbound` with four read-only tools: `check_exports`, `rank_accounts`, `compare_channels` and `show_example`.

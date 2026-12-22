@@ -6,11 +6,12 @@ import { Store } from "./store.js";
    people who install the directory plugin and run nothing on their computer.
    It is the same arithmetic as the local engine, without its files: every
    call brings the rows it needs, the answer is computed in memory, and
-   nothing is stored or logged. Four read-only tools, no account, no key.
+   nothing is stored or logged. Five read-only tools, no account, no key.
    It takes no contact people: a value that holds an email address is refused. */
 export const HOSTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 export const MAX_ROWS = 5000;
 const MAX_TEXT = 200;
+const MAX_TRAITS = 8;
 const KINDS = { accounts: "Account", contacts: "Contact", signals: "Signal", touches: "Touch", meetings: "Meeting", costs: "Cost", revenue: "Revenue" };
 const kindOf = (entity) => Object.keys(KINDS).find((k) => KINDS[k] === entity) ?? `${entity.toLowerCase()}s`;
 const str = (description) => ({ type: "string", maxLength: MAX_TEXT, description });
@@ -52,12 +53,19 @@ export const HOSTED_TOOLS = [
         days: { type: "integer", minimum: 1, maximum: 730, description: "How many days back to count. Default 90." },
         ...TODAY,
     }, ["costs", "meetings"]),
-    tool("show_example", "Show an example with made-up companies", "Runs rank_accounts and compare_channels on a small made-up data set, to show what the answers look like before using real exports. Needs no input.", {}),
+    tool("compare_segments", "Find which kinds of company become customers", "Takes won and lost deals with traits of the company, such as industry or size, and returns the win rate per trait against all other deals, with a note on whether there are enough deals to rely on it. Takes no company names.", {
+        deals: list("Closed deals, one row each, won and lost", {
+            won: { type: "boolean", description: "true if won, false if lost" },
+            traits: { type: "object", minProperties: 1, maxProperties: MAX_TRAITS, additionalProperties: { type: "string", maxLength: MAX_TEXT }, description: "Traits of the company in a few groups each, e.g. {\"industry\": \"Logistics\", \"size\": \"51-200\", \"first_contact\": \"event\"}. Never a company or person." },
+            amount: { type: "number", minimum: 0, description: "Optional. Value of the deal" },
+        }, ["won", "traits"]),
+    }, ["deals"]),
+    tool("show_example", "Show an example with made-up companies", "Runs rank_accounts, compare_channels and compare_segments on a small made-up data set, to show what the answers look like before using real exports. Needs no input.", {}),
 ];
 export const HOSTED_INSTRUCTIONS = [
-    "Allbound Motion ranks a team's accounts and compares its channels from the rows sent with each call. Nothing is stored between calls.",
+    "Allbound Motion ranks a team's accounts, compares its channels and shows which kinds of company become customers, from the rows sent with each call. Nothing is stored between calls.",
     "Send only the listed fields. Use company names or ids. Never send names of people, email addresses or phone numbers; values with an email address are refused.",
-    "Before the first call with real rows, tell the user that company names or ids, signal types, dates, channels and amounts go to Aiporate's server for the calculation, and go on only if they agree. Offer to replace company names with codes.",
+    "Before the first call with real rows, tell the user that company names or ids, signal types, dates, channels, amounts, deal results and company traits go to Aiporate's server for the calculation, and go on only if they agree. Offer to replace company names with codes.",
     "Report the numbers and reasons as returned. No tool sends a message or spends money.",
 ].join(" ");
 /* ---------------------------------------------------------------- input */
@@ -183,6 +191,73 @@ function channels(a) {
         data: { period: { from, to }, channels: out },
     };
 }
+/* win rate per trait against the rest. "clear" needs 10 deals on each side and
+   a difference that chance alone would show in about 1 of 20 comparisons */
+function segments(a) {
+    only(a, ["deals"]);
+    const deals = rows(a.deals, "deals", true, (r, at) => {
+        if (typeof r.won !== "boolean")
+            throw new InputError(`${at}.won must be true or false.`);
+        if (!isObj(r.traits))
+            throw new InputError(`${at}.traits must be an object, e.g. {"industry": "Logistics"}.`);
+        const entries = Object.entries(r.traits);
+        if (!entries.length || entries.length > MAX_TRAITS)
+            throw new InputError(`${at}.traits must hold 1 to ${MAX_TRAITS} traits.`);
+        if (r.amount !== undefined && r.amount !== null && (typeof r.amount !== "number" || !Number.isFinite(r.amount) || r.amount < 0))
+            throw new InputError(`${at}.amount must be a number of 0 or more.`);
+        return { won: r.won, amount: typeof r.amount === "number" ? r.amount : null, traits: entries.map(([k, v]) => [text(k, `${at}.traits`), text(v, `${at}.traits.${k.slice(0, 40)}`)]) };
+    });
+    const won = deals.filter((d) => d.won).length;
+    const pct = (n, of) => (of ? Math.round((n / of) * 100) : 0);
+    const base = { deals: deals.length, won, win_rate: pct(won, deals.length) };
+    if (!won || won === deals.length)
+        return {
+            text: deals.length ? `All ${deals.length} deals are ${won ? "won" : "lost"}. Without both won and lost deals there is nothing to compare.` : "No deals were sent. Add closed deals, won and lost.",
+            data: { ...base, segments: [] },
+        };
+    const by = new Map();
+    const known = new Map();
+    for (const d of deals)
+        for (const [trait, value] of new Map(d.traits)) {
+            const t = trait.toLowerCase();
+            const k = JSON.stringify([t, value.toLowerCase()]);
+            const s = by.get(k) ?? { trait: t, value, deals: 0, won: 0, amounts: [], known: 0, knownWon: 0 };
+            s.deals++;
+            if (d.won) {
+                s.won++;
+                if (d.amount !== null)
+                    s.amounts.push(d.amount);
+            }
+            by.set(k, s);
+            const all = known.get(t) ?? { deals: 0, won: 0 };
+            all.deals++;
+            if (d.won)
+                all.won++;
+            known.set(t, all);
+        }
+    const out = [...by.values()].map((s) => {
+        const all = known.get(s.trait);
+        const n2 = all.deals - s.deals, w2 = all.won - s.won;
+        const p = all.won / all.deals;
+        const z = n2 ? (s.won / s.deals - w2 / n2) / Math.sqrt(p * (1 - p) * (1 / s.deals + 1 / n2)) : 0;
+        const enough = s.deals >= 10 && n2 >= 10;
+        return {
+            trait: s.trait, value: s.value, deals: s.deals, won: s.won, win_rate: pct(s.won, s.deals), win_rate_others: n2 ? pct(w2, n2) : null,
+            average_won: s.amounts.length ? Math.round(s.amounts.reduce((x, y) => x + y, 0) / s.amounts.length) : null,
+            evidence: !enough ? "too few deals" : Math.abs(z) >= 1.96 ? (z > 0 ? "clearly better" : "clearly worse") : "no clear difference",
+        };
+    });
+    const order = ["clearly better", "clearly worse", "no clear difference", "too few deals"];
+    out.sort((x, y) => order.indexOf(x.evidence) - order.indexOf(y.evidence) || y.win_rate - x.win_rate || y.deals - x.deals);
+    const shown = out.slice(0, 60);
+    return {
+        text: [`${won} of ${deals.length} deals won (${base.win_rate}%). Win rate per trait, compared with all other deals:`,
+            ...shown.map((s) => `- ${s.trait} = ${s.value}: ${s.win_rate}% (${s.won} of ${s.deals})${s.win_rate_others === null ? "" : `, others ${s.win_rate_others}%`}. ${s.evidence[0].toUpperCase()}${s.evidence.slice(1)}.${s.average_won === null ? "" : ` Average won deal: ${num(s.average_won)}.`}`),
+            ...(out.length > shown.length ? [`${out.length - shown.length} more segments are not listed. Use fewer, larger groups.`] : []),
+            "A higher win rate shows a pattern in past deals, not its cause."].join("\n"),
+        data: { ...base, segments: shown },
+    };
+}
 const say = (m) => m.kind === "entity" ? `an export of ${kindOf(m.entity)}`
     : m.kind === "field" ? `a "${m.field}" column in ${kindOf(m.entity)}`
         : `a column in ${kindOf(m.from)} with the id of the ${m.to.toLowerCase()}`;
@@ -260,9 +335,11 @@ function example(a) {
     });
     const m = (channel, n) => Array.from({ length: n }, () => ({ channel, date: "2026-06-10" }));
     const cost = channels({ today: now, costs: [{ channel: "google_ads", date: "2026-06-01", amount: 3000 }, { channel: "events", date: "2026-05-20", amount: 4000 }, { channel: "outbound", date: "2026-06-01", amount: 1200 }], meetings: [...m("google_ads", 6), ...m("outbound", 6)] });
-    return { text: `Example with made-up companies and numbers.\n\n${accounts.text}\n\n${cost.text}`, data: { example: true, rank_accounts: accounts.data, compare_channels: cost.data } };
+    const deal = (industry, wins, losses) => Array.from({ length: wins + losses }, (_, i) => ({ won: i < wins, traits: { industry } }));
+    const fit = segments({ deals: [...deal("Logistics", 9, 6), ...deal("Retail", 3, 17)] });
+    return { text: `Example with made-up companies and numbers.\n\nWho fits\n${fit.text}\n\nWho to contact this week\n${accounts.text}\n\nWhat works\n${cost.text}`, data: { example: true, compare_segments: fit.data, rank_accounts: accounts.data, compare_channels: cost.data } };
 }
-const RUN = { check_exports: check, rank_accounts: rank, compare_channels: channels, show_example: example };
+const RUN = { check_exports: check, rank_accounts: rank, compare_channels: channels, compare_segments: segments, show_example: example };
 /* ------------------------------------------------------------- protocol */
 /** one JSON-RPC message in, one answer out; null when nothing is to be sent */
 export function handleHosted(msg, version) {

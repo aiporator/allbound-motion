@@ -9,7 +9,7 @@
 Claude Code:
 
 ```bash
-claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz mcp --config /abs/path/allbound.config.json
+claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz mcp --config /abs/path/allbound.config.json
 ```
 
 Claude Desktop, Cursor and other clients:
@@ -17,7 +17,7 @@ Claude Desktop, Cursor and other clients:
 ```json
 {
   "mcpServers": {
-    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.7.0.tgz", "mcp", "--config", "/abs/path/allbound.config.json"] }
+    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz", "mcp", "--config", "/abs/path/allbound.config.json"] }
   }
 }
 ```

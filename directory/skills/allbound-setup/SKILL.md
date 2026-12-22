@@ -1,17 +1,24 @@
 ---
 name: allbound-setup
-description: "Check which go-to-market decisions a team's exports can answer and what to add next. Use when someone starts with Allbound Motion, asks which data they need, or wants to know what their CRM, ads or meeting exports are good for."
+description: "Show what a team can decide with the data it already has, and what to add first. Use when someone starts with Allbound Motion, asks how it works, or asks which data or exports they need."
 ---
 
-# Allbound setup
+# Start here
+
+Allbound Motion helps a team react to its market. Four questions, one after the other:
+
+1. Who fits us? (`allbound-icp`)
+2. Who do we contact this week, and why? (`allbound-week`)
+3. Which channel works? (`allbound-channels`)
+4. What did we learn? (`allbound-lessons`)
 
 ## Steps
 
-1. If the user has no files yet, call `show_example` and explain the result in two or three sentences. Say that the companies are made up.
-2. Ask which exports exist. Useful ones: accounts, signals (website visits, hires, funding, intent), touches (emails, calls, ads), meetings, costs, revenue. CSV or a spreadsheet is fine.
-3. Read only the header row of each file and call `check_exports` with the kind and the column names.
-4. Tell the user, in their language, what they can decide today, what they cannot, and the one export or column to add first.
-5. If accounts can be ranked, offer the list for this week. If costs and meetings are there, offer the channel comparison.
+1. If the user has no files yet, call `show_example`. Explain the result in a few sentences and say that the companies are made up.
+2. Ask which exports exist. Useful ones: accounts, signals (website visits, event guests, hires, funding), touches (emails, calls, ads), meetings, costs, revenue, and closed deals. CSV or a spreadsheet is fine.
+3. Read only the header row of each file and call `check_exports` with the kind and the column names. Closed deals are not part of this check; use them for `allbound-icp`.
+4. Tell the user, in their language and without jargon: what they can decide today, what they cannot, and the one export or column to add first.
+5. Suggest the first question their data can answer, and go on with that skill if they agree.
 
 ## Rules
 

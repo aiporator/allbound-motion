@@ -45,6 +45,18 @@ test("hosted: cost per meeting, dry channels last, period respected", () => {
   assert.deepEqual(r.map((x) => [x.channel, x.spend, x.meetings, x.cost_per_meeting]), [["email", 50, 1, 50], ["ads", 400, 2, 200], ["referral", 0, 1, null], ["events", 900, 0, null]]);
 });
 
+test("hosted: segments compare with the rest and admit thin evidence", () => {
+  const deal = (industry, wins, losses) => Array.from({ length: wins + losses }, (_, i) => ({ won: i < wins, amount: 100, traits: { Industry: industry } }));
+  const r = call("compare_segments", { deals: [...deal("Logistics", 9, 6), ...deal("logistics", 1, 0), ...deal("Retail", 3, 17), ...deal("Law", 2, 0)] }).structuredContent;
+  const by = Object.fromEntries(r.segments.map((s) => [s.value, s]));
+  assert.deepEqual([r.deals, r.won], [38, 15]);
+  assert.deepEqual([by.Logistics.deals, by.Logistics.won, by.Logistics.win_rate, by.Logistics.win_rate_others, by.Logistics.average_won, by.Logistics.evidence], [16, 10, 63, 23, 100, "clearly better"]);
+  assert.equal(by.Retail.evidence, "clearly worse");
+  assert.equal(by.Law.evidence, "too few deals");
+  assert.match(call("compare_segments", { deals: deal("Law", 2, 0) }).content[0].text, /nothing to compare/);
+  for (const traits of [{ contact: "eva@acme.example" }, {}, "x"]) assert.equal(call("compare_segments", { deals: [{ won: true, traits }] }).isError, true);
+});
+
 test("hosted: check_exports finds columns that are there and names what is missing", () => {
   const r = call("check_exports", { exports: [
     { kind: "accounts", columns: ["account_id", "company_name", "industry", "owner"] },

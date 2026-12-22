@@ -15,5 +15,5 @@ jobs:
       - run: |
           ask() { curl -sSf --retry 3 -m 20 -X POST https://www.aiporate.com/api/allbound -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d "$1"; }
           ask '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' | jq -e '.result.serverInfo.name == "allbound-motion"'
-          ask '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | jq -e '.result.tools | length == 4 and all(.annotations.readOnlyHint)'
+          ask '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | jq -e '.result.tools | length == 5 and all(.annotations.readOnlyHint)'
           ask '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"show_example","arguments":{}}}' | jq -e '.result.isError == false and .result.structuredContent.rank_accounts.accounts[0].name == "Nordlicht Example"'
