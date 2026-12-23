@@ -47,10 +47,8 @@ for (const name of readdirSync(join(root, "skills"))) {
   writeFileSync(join(out, "skills", name, "SKILL.md"), s);
 }
 
-/* directory/ is written by hand: text only, no program. It shares version and license. */
-for (const dir of [out, join(root, "directory")]) {
-  const manifest = join(dir, ".claude-plugin", "plugin.json");
-  writeFileSync(manifest, readFileSync(manifest, "utf8").replace(/"version": "[^"]*"/, `"version": "${version}"`));
-}
-copyFileSync(join(root, "LICENSE"), join(root, "directory", "LICENSE"));
-console.log(`plugin ${version} -> plugin/, directory/`);
+const manifest = join(out, ".claude-plugin", "plugin.json");
+writeFileSync(manifest, readFileSync(manifest, "utf8").replace(/"version": "[^"]*"/, `"version": "${version}"`));
+/* directory/ is written by hand and has its own version: it only changes when
+   its text does, because every change goes through a review again */
+console.log(`plugin ${version} -> plugin/`);

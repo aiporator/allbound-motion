@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { serve } from "./mcp.js";
 import { audit, missingLabel } from "./audit.js";
@@ -13,6 +13,8 @@ import { learnings, learningsMarkdown, Memory, memoryConfig, missItems, outcomeI
 import { lessonItems, lessonStats, recall } from "./lessons.js";
 import { newCandidates, outcomeCandidates } from "./promote.js";
 import { dropMessage } from "./guard.js";
+import { FACTORY_FILE, initFactory } from "./factory.js";
+import { factoryAt } from "./mcp.js";
 const HELP = `allbound · an evolving GTM ontology for outbound, inbound and ads
 
 Usage: allbound <command> [options]
@@ -47,6 +49,20 @@ Usage: allbound <command> [options]
   lessons promote [--min 5]        outcomes in the exports worth a lesson: a channel that
           [--write]                booked next to one that did not; --write saves drafts
   lessons recall [--topic "..."]   what an agent gets from list_lessons for that work
+  factory init                     content factory: writes factory.json (brand, channels, stations)
+  factory add --q "title" --brief brief.md [--channel ad --channel email]
+                                   one brief in, one piece per channel
+  factory next                     the next job for an agent, as JSON
+  factory submit <job> --file f    hand a draft back; it is checked and moves on or comes back
+  factory status                   what is open, stuck, waiting for a person, approved
+  factory show <id>                one piece with its text
+  factory approve <id> ...         a person's yes: writes the piece to content/
+  factory back <id> --fix "why"    a person's no, with the reason
+          [--station write] [--learn]  --learn also keeps it as a lesson for every piece
+  factory drop <id>                stop a piece
+  factory recheck [--reopen]       after a price or a rule changed: which pieces are wrong now;
+                                   --reopen sends them back to be corrected
+  factory check --file f [--channel ad]  check any text against the brand
   memory status                    optional long-term memory (Hindsight): is it reachable
   memory sync [--wait]             send outcomes per account, agent misses and approved
                                    lessons to memory
@@ -88,6 +104,12 @@ const { values: v, positionals } = parseArgs({
         correction: { type: "boolean", default: false },
         write: { type: "boolean", default: false },
         topic: { type: "string" },
+        brief: { type: "string" },
+        file: { type: "string" },
+        channel: { type: "string", multiple: true },
+        station: { type: "string" },
+        learn: { type: "boolean", default: false },
+        reopen: { type: "boolean", default: false },
         "accept-drop": { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
     },
@@ -176,13 +198,128 @@ if (cmd === "tracking") {
         console.log("The page source shows what loads first; tags inside a tag manager only show in its preview.\nFor a full GA4 + GTM plan built with your agent, see the open-source skill analytics-tracking-automation:\n  https://github.com/jtrackingai/analytics-tracking-automation");
     process.exit(r.ok ? 0 : 1);
 }
+/* the content factory needs no exports, so it runs without a project config */
+if (cmd === "factory") {
+    try {
+        factoryCommand(positionals[1] ?? "status", positionals.slice(2));
+    }
+    catch (e) {
+        console.error(e.message);
+        process.exit(1);
+    }
+    process.exit();
+}
+function factoryCommand(sub, ids) {
+    const dir = dirname(resolve(v.config));
+    if (sub === "init") {
+        console.log(initFactory(dir)
+            ? `+ ${FACTORY_FILE}\n\nNext: put in your voice, your facts with their source, and the words you never use. Then \`allbound factory add --q "title" --brief brief.md\`.`
+            : `= ${FACTORY_FILE} (exists, left as it is)`);
+        return;
+    }
+    const f = factoryAt(resolve(v.config));
+    if (!f)
+        throw new Error(`No ${FACTORY_FILE} here. \`allbound factory init\` writes one.`);
+    const need = (x, what) => { if (x === undefined)
+        throw new Error(`factory ${sub} needs ${what}.`); return x; };
+    const text = () => readFileSync(v.file === undefined || v.file === "-" ? 0 : v.file, "utf8");
+    const why = (l) => l.map((x) => `\n      ${x.says}`).join("");
+    switch (sub) {
+        case "add": {
+            const r = f.add(need(v.q, '--q "title"'), readFileSync(need(v.brief, "--brief <file>"), "utf8"), { channels: v.channel });
+            if (v.json) {
+                print(r);
+                break;
+            }
+            console.log(`Order ${r.id}: ${r.channels.join(", ")}.${r.warning ? `\n! ${r.warning}` : ""}`);
+            break;
+        }
+        case "next":
+            print(f.next() ?? { job: null, says: "Nothing open.", ...f.status(), pieces: undefined });
+            break;
+        case "submit": {
+            const r = f.submit(need(ids[0], "the job id from `factory next`"), text());
+            print(r);
+            if (!r.pass)
+                process.exitCode = 1;
+            break;
+        }
+        case "status": {
+            const s = f.status();
+            if (v.json) {
+                print(s);
+                break;
+            }
+            if (!s.pieces.length) {
+                console.log('No orders yet. `allbound factory add --q "title" --brief brief.md` starts one.');
+                break;
+            }
+            console.log(`${s.open} open · ${s.stuck} stuck · ${s.waiting} waiting for a person · ${s.approved} approved\n`);
+            for (const p of s.pieces)
+                console.log(`  ${p.status.padEnd(9)} ${p.id}${p.status === "ready" ? `  at ${p.station}${p.try > 1 ? `, try ${p.try}` : ""}` : ""}${why(p.findings)}`);
+            if (s.stations.length)
+                console.log(`\n  right on the first try: ${s.stations.map((x) => `${x.station} ${x.first_pass}/${x.drafts}`).join(" · ")}`);
+            if (s.sent_back_for.length)
+                console.log(`  sent back most for:     ${s.sent_back_for.slice(0, 3).map((x) => `${x.what} (${x.times}x)`).join(" · ")}`);
+            break;
+        }
+        case "show": {
+            const u = f.units().find((x) => x.id === need(ids[0], "the id"));
+            if (!u)
+                throw new Error(`No piece ${ids[0]}.`);
+            if (v.json)
+                print(u);
+            else
+                console.log(`${u.id} · ${u.status}${why(u.findings)}\n\n${u.text ?? "No text yet."}`);
+            break;
+        }
+        case "approve":
+            need(ids[0], "the id");
+            for (const id of ids)
+                console.log(`Approved ${id} -> ${f.approve(id)}`);
+            break;
+        case "back": {
+            const r = f.back(need(ids[0], "the id"), need(v.fix, '--fix "what should change"'), { station: v.station, learn: v.learn });
+            console.log(`Back to ${r.station}.${r.lesson ? ` Kept as lesson ${r.lesson}: every later piece gets it.` : ""}`);
+            break;
+        }
+        case "drop":
+            f.drop(need(ids[0], "the id"));
+            console.log(`Dropped ${ids[0]}.`);
+            break;
+        case "recheck": {
+            const r = f.recheck({ reopen: v.reopen });
+            if (v.json) {
+                print(r);
+                break;
+            }
+            for (const x of r)
+                console.log(`  ${x.status.padEnd(9)} ${x.id}${why(x.findings)}`);
+            console.log(!r.length ? "Every finished piece still follows the rules."
+                : v.reopen ? `\n${r.length} sent back to be corrected. The files in ${f.config.out ?? "content"}/ stay as they are until you approve the new version.`
+                    : `\n${r.length} no longer follow the rules. --reopen sends them back to be corrected.`);
+            break;
+        }
+        case "check": {
+            const r = f.check(text(), v.channel?.[0]);
+            if (v.json)
+                print(r);
+            else
+                console.log(r.length ? r.map((x) => `\u2717 ${x.says}`).join("\n") : "\u2713 Follows the rules.");
+            if (r.length)
+                process.exitCode = 1;
+            break;
+        }
+        default: throw new Error(`Unknown factory command "${sub}". \`allbound --help\` lists them.`);
+    }
+}
 /* agents connect before a project exists: the server starts anyway and
    says how to set one up, then opens the project once the config is there */
 if (cmd === "mcp") {
     const base = existsSync(resolve(v.config)) ? process.cwd() : process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
     serve(resolve(base, v.config));
 }
-else
+else if (cmd !== "factory")
     await run(cmd);
 async function run(cmd) {
     const p = new Project(v.config);

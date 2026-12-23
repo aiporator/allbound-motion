@@ -25,16 +25,18 @@ Run `npm test` before you say a change works. Node 20 or newer.
 | `src/evolve.ts` | gaps, proposals, evaluation by replay |
 | `src/lessons.ts` | lessons: agent drafts, approved by people |
 | `src/guard.ts` | stops reads of an export that shrank sharply |
-| `skills/` | the three agent skills; copied into the starter |
+| `src/factory.ts` | the content factory: orders, stations, claims, approvals, all read from an append-only log |
+| `src/checks.ts` | the rules a draft has to pass. No imports: the website runs this file in the browser |
+| `skills/` | the four agent skills; copied into the starter |
 | `starter/` | the starter template `init --starter` lays out; `npm run sync-starter` copies the skills into it |
 | `plugin/` | the Claude plugin. By hand: `README.md`, `.mcp.json`, `.claude-plugin/`. The rest is built by `npm run build-plugin`; never edit it. |
-| `directory/` | the Claude directory plugin: text only, no program, uses the hosted server. Written by hand; `npm run build-plugin` sets its version. |
+| `directory/` | the Claude directory plugin: text only, no program, uses the hosted server. Written by hand, with its own version: raise it only when its text changes, each change is reviewed again. |
 | `src/hosted.ts` | the hosted server's tools. No files, no logs, no storage, no people. `www.aiporate.com/api/allbound` serves it. |
 | `test/` | `node:test`, one file per area; `helpers.mjs` copies the example project to a temp folder |
 
 ## Promises every change keeps
 
-1. **Agents propose, people commit.** No MCP tool writes the ontology, approves a lesson or accepts a shrunken export. Those stay CLI commands a person runs.
+1. **Agents propose, people commit.** No MCP tool writes the ontology, approves a lesson or a piece of content, or accepts a shrunken export. Those stay CLI commands a person runs.
 2. **Nothing is accepted without replay.** An ontology change must answer more of the logged queries, and a constraint must hold on today's data.
 3. **No contact people leave the machine.** Memory gets accounts, segments and channels: no names, titles, emails or phone numbers. The audience export is hashed.
 4. **Zero runtime dependencies.** A new one needs a reason in the pull request.

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0 · 2026-12-23
+
+The content factory: one brief in, one checked piece per channel out. It needs no exports.
+
+- `allbound factory init` writes `factory.json`: the brand (voice, facts with their source, words never used, allowed links), the channels and the stations. The default line is plan, write, edit.
+- It is an orchestrator. `factory next` gives an agent one job with only what that job needs, and claims it for 30 minutes, so several agents can work at once. What is closest to done goes first. It never calls a model and never publishes.
+- Drafts are checked by plain rules, the same every time: numbers that are in no fact, never words, links, length, long sentences, email addresses. A draft that fails goes back with the exact reason, three times at most, then a person looks.
+- `factory approve` is a person's command and writes the piece to `content/`. `factory back <id> --fix "why"` sends it back; `--learn` keeps the reason as a lesson for every later piece.
+- `factory recheck [--reopen]`: after a price or a rule changed, it lists every finished piece that is wrong now and sends it back to be corrected.
+- `factory status` counts how many drafts are right on the first try and what sends them back most.
+- Three MCP tools, listed only when the folder has a `factory.json`: `factory_next`, `factory_submit`, `factory_status`. None approves.
+- New skill `allbound-factory`.
+
 ## 0.8.0 · 2026-12-22
 
 - The plugin in `directory/` now covers the whole loop in five skills: `allbound-setup`, `allbound-icp` (who fits, from won and lost deals), `allbound-week` (the plan for this week on one page, replaces `allbound-accounts` there), `allbound-channels` and `allbound-lessons` (lessons a person approves, in a text file the team owns).

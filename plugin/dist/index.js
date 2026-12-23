@@ -14,4 +14,6 @@ export { Memory, memoryConfig, outcomeItems, missItems, learnings, learningsMark
 export { Lessons, lessonItems, lessonStats, recall, overlap, words, full as fullLesson, KINDS, SOURCES, MIN_CONFIDENCE } from "./lessons.js";
 export { outcomeCandidates, newCandidates } from "./promote.js";
 export { PRECEDENCE } from "./mcp.js";
+export { check, numbers, saysNever } from "./checks.js";
+export { Factory, FACTORY_FILE, FACTORY_TEMPLATE, initFactory, readFactory } from "./factory.js";
 export { DROP, findDrops, dropMessage } from "./guard.js";

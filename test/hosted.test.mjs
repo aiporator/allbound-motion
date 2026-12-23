@@ -96,7 +96,7 @@ test("directory plugin: no program in it, points at the hosted server", () => {
   const files = readdirSync(dir, { recursive: true }).map(String).filter((f) => statSync(new URL(f, dir)).isFile());
   for (const f of files) assert.match(f, /^(LICENSE|README\.md|\.mcp\.json|\.claude-plugin\/(plugin\.json|icon\.png)|skills\/[a-z-]+\/SKILL\.md)$/);
   const read = (f) => readFileSync(new URL(f, dir), "utf8");
-  assert.equal(JSON.parse(read(".claude-plugin/plugin.json")).version, VERSION);
+  assert.match(JSON.parse(read(".claude-plugin/plugin.json")).version, /^\d+\.\d+\.\d+$/);
   assert.deepEqual(JSON.parse(read(".mcp.json")), { mcpServers: { allbound: { type: "http", url: "https://www.aiporate.com/api/allbound" } } });
   const text = files.filter((f) => f.endsWith(".md")).map(read).join("\n");
   assert.doesNotMatch(text, /```|\$[A-Z{]|\bnpx\b|\bnode\b|^#!/m);

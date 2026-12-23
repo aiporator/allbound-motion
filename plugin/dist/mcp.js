@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { rankAccounts } from "./motion.js";
 import { audit } from "./audit.js";
@@ -6,6 +7,7 @@ import { invocation, VERSION } from "./setup.js";
 import { Project } from "./project.js";
 import { Memory, memoryConfig, missItems } from "./memory.js";
 import { dropMessage } from "./guard.js";
+import { Factory, FACTORY_FILE } from "./factory.js";
 import { recall } from "./lessons.js";
 /** the order agents follow when a lesson and a written rule disagree */
 export const PRECEDENCE = "Rules your team wrote (AGENTS.md, brand guides, claims) win over lessons. Higher confidence wins between lessons. Say which lesson you applied.";
@@ -110,7 +112,44 @@ const MEMORY_TOOLS = [
         inputSchema: { type: "object", required: ["query"], properties: { query: { type: "string" } }, additionalProperties: false },
     },
 ];
-export function handle(p, msg, actor = "mcp", mem = p ? memoryFor(p) : undefined) {
+/* listed only when the folder has a factory.json. No approve tool: that is a person's command. */
+const FACTORY_TOOLS = [
+    {
+        name: "factory_next",
+        description: "The content factory gives you one job: your role, the brief, the plan, the rules and, when a draft came back, `fix` with the exact reasons. Do only this job, then call factory_submit with its `job` id. Several agents can call it at once; nobody gets the same job twice. When you get `fix`, change what it names and leave the rest.",
+        inputSchema: { type: "object", properties: { agent: { type: "string", description: "a name for yourself in the log, e.g. writer-2" } }, additionalProperties: false },
+    },
+    {
+        name: "factory_submit",
+        description: "Hand in the full text for a job. It is checked against the brand rules at once: it moves on, or comes back with what is wrong. Hand in only the text itself, no comments. A finished piece waits for a person; you cannot approve it.",
+        inputSchema: { type: "object", required: ["job", "text"], properties: { job: { type: "string" }, text: { type: "string" }, agent: { type: "string" } }, additionalProperties: false },
+    },
+    {
+        name: "factory_status",
+        description: "What is open, stuck, waiting for a person and approved, how many drafts pass on the first try, and which rules send drafts back most.",
+        inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    },
+];
+/** the factory next to this config, if there is one. The config itself may not exist: content needs no exports. */
+export function factoryAt(configPath) {
+    const dir = dirname(configPath);
+    if (!existsSync(join(dir, FACTORY_FILE)))
+        return undefined;
+    const state = existsSync(configPath) ? JSON.parse(readFileSync(configPath, "utf8")).stateDir : undefined;
+    return new Factory(dir, state ? join(dir, state) : undefined);
+}
+function factoryCall(name, a, configPath) {
+    const f = factoryAt(configPath);
+    if (!f)
+        throw new Error(`No ${FACTORY_FILE} here. Offer the user \`${invocation().cli} factory init\`.`);
+    const by = `agent (${String(a.agent ?? "mcp").slice(0, 40)})`;
+    if (name === "factory_next")
+        return f.next(by) ?? { job: null, says: "Nothing open.", waiting_for_a_person: f.units().filter((u) => u.status === "waiting" || u.status === "stuck").map((u) => u.id) };
+    if (name === "factory_submit")
+        return f.submit(String(a.job ?? ""), String(a.text ?? ""), by);
+    return f.status();
+}
+export function handle(p, msg, actor = "mcp", mem = p ? memoryFor(p) : undefined, configPath = p ? join(p.dir, "allbound.config.json") : undefined) {
     const reply = (result) => ({ jsonrpc: "2.0", id: msg.id, result });
     const text = (v) => reply({ content: [{ type: "text", text: JSON.stringify(v, null, 2) }] });
     const fail = (e) => reply({ isError: true, content: [{ type: "text", text: e.message }] });
@@ -120,11 +159,13 @@ export function handle(p, msg, actor = "mcp", mem = p ? memoryFor(p) : undefined
         case "ping":
             return reply({});
         case "tools/list":
-            return reply({ tools: mem ? [...TOOLS, ...MEMORY_TOOLS] : TOOLS });
+            return reply({ tools: [...TOOLS, ...(mem ? MEMORY_TOOLS : []), ...(configPath && existsSync(join(dirname(configPath), FACTORY_FILE)) ? FACTORY_TOOLS : [])] });
         case "tools/call": {
             const name = msg.params?.name;
             const a = (msg.params?.arguments ?? {});
             try {
+                if (configPath && FACTORY_TOOLS.some((t) => t.name === name))
+                    return text(factoryCall(name, a, configPath));
                 if (READS_EXPORTS.has(name) && p.drops.length)
                     return fail(new Error(`${dropMessage(p.drops)}\nA person has to decide: run \`allbound doctor\`.`));
                 if (name === "describe_ontology")
@@ -192,9 +233,9 @@ function memoryFor(p) {
 /** Without a project the handshake and the tool list still work; every tool
     call answers with the one thing that is missing. */
 export function handleWithoutProject(msg, configPath) {
-    if (msg.method === "tools/call")
+    if (msg.method === "tools/call" && !FACTORY_TOOLS.some((t) => t.name === msg.params?.name))
         return { jsonrpc: "2.0", id: msg.id, result: { isError: true, content: [{ type: "text", text: `Allbound is not set up here yet: no config at ${configPath}. Offer to set it up: \`${invocation().cli} init\` in the project folder creates the config, the export templates and an exports folder. Then the team adds its CRM accounts export and calls this tool again.` }] } };
-    return handle(undefined, msg);
+    return handle(undefined, msg, "mcp", undefined, configPath);
 }
 /** takes an open project, or the path of a config that may not exist yet */
 export function serve(target) {
@@ -223,7 +264,7 @@ export function serve(target) {
         let out;
         try {
             open();
-            out = p ? handle(p, msg, "mcp", mem) : handleWithoutProject(msg, String(target));
+            out = p ? handle(p, msg, "mcp", mem, typeof target === "string" ? target : undefined) : handleWithoutProject(msg, String(target));
         }
         catch (e) {
             // a config that does not parse or names a missing file: say so, stay up

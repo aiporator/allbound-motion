@@ -51,15 +51,15 @@ You need Node 20 or newer. No API key, no account with us.
 **A starter folder**, your own repository with scripts, agent guide and skills:
 
 ```bash
-npx -y https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz init --starter --site your-domain.com my-allbound
+npx -y https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz init --starter --site your-domain.com my-allbound
 cd my-allbound && npm install && npm run doctor
 ```
 
 **Any folder**, on exports you already have:
 
 ```bash
-npx -y https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz init
-npx -y https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz doctor
+npx -y https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz init
+npx -y https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz doctor
 ```
 
 **Just looking?** This runs everything on fictional data:
@@ -247,7 +247,7 @@ $ npm run doctor
 <summary><b>Commands and config</b></summary>
 
 ```bash
-npm install https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz
+npm install https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz
 ```
 
 `allbound.config.json` names your sources and the entity each one feeds:
@@ -288,17 +288,17 @@ Commit `.allbound/` to git. Your ontology's history is then your repository's hi
 <summary><b>Connect Claude Desktop, Cursor or your own agent (MCP)</b></summary>
 
 ```bash
-claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz mcp --config /path/to/allbound.config.json
+claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz mcp --config /path/to/allbound.config.json
 ```
 
-In a starter folder Claude Code finds the server by itself (`.mcp.json`) and the three skills in `.claude/skills/` (`allbound-setup`, `allbound-weekly`, `allbound-accounts`).
+In a starter folder Claude Code finds the server by itself (`.mcp.json`) and the four skills in `.claude/skills/` (`allbound-setup`, `allbound-weekly`, `allbound-accounts`, `allbound-factory`).
 
 Claude Desktop or Cursor (`mcpServers` in the client's config):
 
 ```json
 {
   "mcpServers": {
-    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.8.0.tgz", "mcp", "--config", "/path/to/allbound.config.json"] }
+    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz", "mcp", "--config", "/path/to/allbound.config.json"] }
   }
 }
 ```
@@ -315,8 +315,37 @@ Use the versioned URL, not a bare `npx allbound`: that name is not on npm, so a 
 | `rank_accounts` | The Allbound list with the next step per channel. |
 | `list_lessons` | The lessons your team approved, the ones that fit the work first. |
 | `propose_lesson` | Saves a draft. A person approves it. |
+| `factory_next`, `factory_submit`, `factory_status` | The content factory, when the folder has a `factory.json`: one job, one draft handed in and checked, what is open. |
 
 Then ask in plain words: *"Why did cost rise in Q2 by channel?"* The agent calls `query_slice`. If the ontology can't answer yet, the miss is logged, and the next `evolve` closes it. More: [docs/mcp.md](docs/mcp.md).
+
+</details>
+
+<details>
+<summary><b>Content factory: one brief, every channel, checked</b></summary>
+
+Works without any export. Your brand is one file, agents work station by station, and every draft is checked before a person sees it.
+
+```bash
+npx allbound factory init                                  # factory.json: voice, facts, never words, channels
+npx allbound factory add --q "Day cream" --brief brief.md  # one brief, one piece per channel
+```
+
+Then tell your agent *"run the content factory"*. The `allbound-factory` skill does the rest:
+
+```mermaid
+flowchart LR
+  B[Brief] --> P[Plan] --> W[Write<br/>one agent per channel] --> C{Follows<br/>the rules?}
+  C -->|no, with the reason| W
+  C -->|yes| E[Edit] --> Y[A person says yes] --> F[content/]
+```
+
+- **It names what is wrong.** `"€19" is not in the facts.` `"miracle" is on the never list.` Plain rules, no model, the same answer every time.
+- **It stops.** After three tries a person looks.
+- **Change it once.** New price in `factory.json`, then `npx allbound factory recheck --reopen`: every finished piece with the old price goes back to be corrected.
+- **It learns.** `factory back <id> --fix "why" --learn` gives your reason to every later piece.
+
+It does not call a model, does not publish, and does not see a claim without a digit ("the best ever"). That is what the editor and the person are for.
 
 </details>
 

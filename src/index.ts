@@ -19,5 +19,9 @@ export type { Lesson, LessonStatus, LessonKind, LessonSource, FullLesson, Lesson
 export { outcomeCandidates, newCandidates } from "./promote.ts";
 export type { Candidate, PromoteOptions } from "./promote.ts";
 export { PRECEDENCE } from "./mcp.ts";
+export { check, numbers, saysNever } from "./checks.ts";
+export type { Finding, RuleName, Rules } from "./checks.ts";
+export { Factory, FACTORY_FILE, FACTORY_TEMPLATE, initFactory, readFactory } from "./factory.ts";
+export type { Channel, FactoryConfig, Job, Station, Unit, UnitStatus } from "./factory.ts";
 export { DROP, findDrops, dropMessage } from "./guard.ts";
 export type { Drop } from "./guard.ts";

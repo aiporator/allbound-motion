@@ -29,8 +29,9 @@ Good questions after that: *"Which channel booked the most meetings per euro?"*,
 | `allbound-setup` | connect your exports and see what is still missing |
 | `allbound-accounts` | get the ranked accounts, and a hashed audience file for LinkedIn or Meta |
 | `allbound-weekly` | review what could not be answered and approve what the system learned |
+| `allbound-factory` | turn one brief into a checked piece per channel, by your brand rules |
 
-A local MCP server, `allbound`, gives Claude eight tools: `describe_ontology`, `query_slice`, `list_gaps`, `propose_updates`, `audit`, `rank_accounts`, `list_lessons` and `propose_lesson`. Two more, `recall_memory` and `reflect_memory`, appear only if you turn memory on.
+A local MCP server, `allbound`, gives Claude eight tools: `describe_ontology`, `query_slice`, `list_gaps`, `propose_updates`, `audit`, `rank_accounts`, `list_lessons` and `propose_lesson`. Two more, `recall_memory` and `reflect_memory`, appear only if you turn memory on, and `factory_next`, `factory_submit` and `factory_status` only if the folder has a `factory.json`.
 
 ## Agents propose, people approve
 
