@@ -205,6 +205,17 @@ The version you install from here runs on your machine and sends nothing to Aipo
 
 No program on your computer? The [online version](directory/README.md) calculates on our server and stores nothing.
 
+## Guides
+
+Plain-language walkthroughs, written while building this:
+
+- [From CSV exports to this week's account list](https://www.aiporate.com/articles/claude-code-for-gtm-from-exports-to-an-account-list): the first hour with Claude Code, with real output
+- [Five names a week, with a reason each](https://www.aiporate.com/articles/account-prioritization-five-names-a-week-with-a-reason): the ranking formula and where it breaks
+- [Fact-check AI copy before a customer does](https://www.aiporate.com/articles/fact-check-ai-marketing-content-before-it-goes-out): the reviewer that asks "says who?"
+- [Give agent memory a second look](https://www.aiporate.com/articles/ai-agent-memory-goes-stale-give-it-a-second-look): ten minutes a week
+- [What to check before you install a GTM skill](https://www.aiporate.com/articles/open-source-gtm-skills-for-claude-code-what-to-check): seven questions, for ours too
+- [The B2B playbook for 2027](https://www.aiporate.com/articles/b2b-playbook-2027-own-your-memory): own the memory, rent the agents
+
 ## Go deeper
 
 <details>
