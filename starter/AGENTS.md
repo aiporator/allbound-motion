@@ -32,14 +32,15 @@ Mehrere Leute und ihre Agenten arbeiten im selben Repository, jede Person auf ei
 3. `npm run review`: was nicht beantwortet werden konnte und welche Änderungen die Ontologie vorschlägt, jede mit ihrer Bewertung. Frag, welche übernommen werden.
 4. Nur nach einem ausdrücklichen Ja: `npm run evolve:commit`, dann `.allbound/` committen, am besten als Pull Request.
 5. `npm run lessons`: die Entwürfe dieser Woche, jeweils mit Art (Regel oder Playbook), Quelle, Sicherheit und Beleg. `npm run lessons:promote` zeigt, welche Ergebnisse aus den Exporten eine Lektion wert sind; nur nach einem Ja mit `npx allbound lessons promote --write` als Entwürfe speichern. Freigeben (`npx allbound lessons approve <id>`), verwerfen (`reject <id>`) oder korrigieren (`reject <id> --fix "..."`), jeweils nur nach einem Ja. Agenten verlassen sich nur auf freigegebene. Nenne die Zahl der wiederholten Korrekturen: Sie soll auf null fallen.
-6. `npm run report` und den Vergleich zur Vorwoche in drei Sätzen.
+6. `npm run lessons:check`: höchstens sieben freigegebene Lektionen, die einen zweiten Blick brauchen: Die Exporte zeigen es nicht mehr, zwei widersprechen sich, zwei sagen dasselbe, oder seit 90 Tagen hat niemand hingesehen. Lies jede mit ihrem Grund vor und frag: behalten, streichen oder korrigieren? Erst nach einem Ja den angezeigten Befehl ausführen (`npx allbound lessons keep <id>`, `reject <id>`, `reject <id> --fix "..."`).
+7. `npm run report` und den Vergleich zur Vorwoche in drei Sätzen.
 
 ## Regeln
 
 - Keine Zeilen mit personenbezogenen Daten in den Chat kopieren. Arbeite mit Zahlen und Spaltennamen.
 - `exports/`, `report.html` und `audience.csv` nie committen, außer das Repository ist privat und die Person bestätigt, dass ihre Datenschutzregeln es erlauben.
 - Nichts senden, nichts ausgeben: Allbound erstellt Listen und Gründe, Menschen entscheiden.
-- Keine Weiterentwicklung der Ontologie (`evolve:commit`) und keine Freigabe einer Lektion ohne Ja in diesem Gespräch.
+- Keine Weiterentwicklung der Ontologie (`evolve:commit`) und keine Lektion freigeben, behalten oder streichen ohne Ja in diesem Gespräch.
 - Vor Arbeit an Outbound, Inbound oder Ads `list_lessons` mit `topic` aufrufen (z. B. „outbound email fintech“) und sagen, welche Lektion du anwendest. Regeln, die das Team selbst geschrieben hat, gehen vor.
 - Korrigiert eine Person deine Arbeit, schlag vor, die Korrektur festzuhalten: `npx allbound lessons add --q "..." --correction`, nur nach einem Ja.
 - Bricht ein Befehl ab, weil ein Export stark geschrumpft ist: Datei und Zahlen nennen, um einen vollständigen Export bitten. `--accept-drop` nur, wenn die Person bestätigt, dass der Rückgang echt ist.

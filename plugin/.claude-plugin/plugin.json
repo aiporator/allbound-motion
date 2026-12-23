@@ -1,7 +1,7 @@
 {
   "name": "allbound-motion",
   "displayName": "Allbound Motion",
-  "version": "0.9.0",
+  "version": "0.11.0",
   "description": "Which accounts to work this week, from your own exports. One list for outbound, inbound and ads, with the reason and the next step. Agents propose, a person approves.",
   "author": { "name": "Aiporate", "email": "start@aiporate.com", "url": "https://www.aiporate.com" },
   "homepage": "https://www.aiporate.com",

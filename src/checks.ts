@@ -4,7 +4,8 @@
    www.aiporate.com/factory runs this file in the browser.
 
    What it cannot see: a claim without a digit ("the best", "ten times"),
-   irony, taste. That is what the editor station and the person are for. */
+   irony, taste. That is what the review station (review.ts) and the person
+   are for. */
 
 export interface Rules {
   /** words and phrases that never appear; a trailing * also catches endings ("cheap*") */
@@ -20,7 +21,7 @@ export interface Rules {
   max_sentence_words?: number;
 }
 
-export type RuleName = "empty" | "never" | "number" | "link" | "must" | "too_long" | "too_short" | "sentence" | "email" | "person";
+export type RuleName = "empty" | "never" | "number" | "link" | "must" | "too_long" | "too_short" | "sentence" | "email" | "claim" | "person";
 export interface Finding {
   rule: RuleName;
   /** the exact words the finding is about */
@@ -64,6 +65,9 @@ export function saysNever(text: string, phrase: string): string | undefined {
   return new RegExp(`(?<![\\p{L}\\p{N}])${esc(p).replace(/\s+/g, "\\s+")}${open ? "\\p{L}*" : ""}(?![\\p{L}\\p{N}])`, "iu").exec(text)?.[0];
 }
 
+/** a text cut into sentences; a new line also ends one */
+export const sentences = (text: string) => text.split(/(?<=[.!?…])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+
 const host = (u: string) => u.replace(/^https?:\/\//i, "").split(/[/?#:]/)[0]!.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
 
 export function check(text: string, r: Rules): Finding[] {
@@ -94,8 +98,8 @@ export function check(text: string, r: Rules): Finding[] {
   if (r.max_chars && t.length > r.max_chars) out.push({ rule: "too_long", says: `${t.length} characters, ${r.max_chars} at most. Cut ${t.length - r.max_chars}.` });
   if (r.min_chars && t.length < r.min_chars) out.push({ rule: "too_short", says: `${t.length} characters, at least ${r.min_chars}.` });
   if (r.max_sentence_words) {
-    for (const s of t.replace(URLS, "link").split(/(?<=[.!?…])\s+|\n+/)) {
-      const w = s.trim().split(/\s+/).filter(Boolean);
+    for (const s of sentences(t.replace(URLS, "link"))) {
+      const w = s.split(/\s+/);
       if (w.length > r.max_sentence_words) out.push({ rule: "sentence", found: `${w.slice(0, 5).join(" ")} …`, says: `This sentence has ${w.length} words, ${r.max_sentence_words} at most. Split it.` });
     }
   }

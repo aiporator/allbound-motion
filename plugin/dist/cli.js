@@ -11,7 +11,8 @@ import { doctor, init, invocation } from "./setup.js";
 import { tracking } from "./tracking.js";
 import { learnings, learningsMarkdown, Memory, memoryConfig, missItems, outcomeItems } from "./memory.js";
 import { lessonItems, lessonStats, recall } from "./lessons.js";
-import { newCandidates, outcomeCandidates } from "./promote.js";
+import { newCandidates, outcomeCandidates, outcomeTallies } from "./promote.js";
+import { care, CARE_DAYS } from "./care.js";
 import { dropMessage } from "./guard.js";
 import { FACTORY_FILE, initFactory } from "./factory.js";
 import { factoryAt } from "./mcp.js";
@@ -44,6 +45,10 @@ Usage: allbound <command> [options]
           [--confidence 0.8]
   lessons reject <id>              reject a draft, or retire a rule that went stale
           [--fix "the right lesson"]  ...and record what is right instead (a correction)
+          [--same-as <id>]         ...because that lesson already says it
+  lessons check [--days 90]        the short weekly list: lessons the exports no longer show,
+          [--limit 7]              that clash, say the same, or that nobody looked at in 90 days
+  lessons keep <id> [<id>]         you looked again and it is still right
   lessons add --q "lesson"         add a lesson yourself (approved as written)
           [--kind rule|playbook] [--correction] [--confidence 0.9]
   lessons promote [--min 5]        outcomes in the exports worth a lesson: a channel that
@@ -57,6 +62,7 @@ Usage: allbound <command> [options]
   factory status                   what is open, stuck, waiting for a person, approved
   factory show <id>                one piece with its text
   factory approve <id> ...         a person's yes: writes the piece to content/
+          [--anyway]               also with claims the reviewer found no proof for
   factory back <id> --fix "why"    a person's no, with the reason
           [--station write] [--learn]  --learn also keeps it as a lesson for every piece
   factory drop <id>                stop a piece
@@ -102,6 +108,7 @@ const { values: v, positionals } = parseArgs({
         kind: { type: "string" },
         confidence: { type: "string" },
         correction: { type: "boolean", default: false },
+        "same-as": { type: "string" },
         write: { type: "boolean", default: false },
         topic: { type: "string" },
         brief: { type: "string" },
@@ -110,6 +117,7 @@ const { values: v, positionals } = parseArgs({
         station: { type: "string" },
         learn: { type: "boolean", default: false },
         reopen: { type: "boolean", default: false },
+        anyway: { type: "boolean", default: false },
         "accept-drop": { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
     },
@@ -270,13 +278,13 @@ function factoryCommand(sub, ids) {
             if (v.json)
                 print(u);
             else
-                console.log(`${u.id} · ${u.status}${why(u.findings)}\n\n${u.text ?? "No text yet."}`);
+                console.log(`${u.id} · ${u.status}${why(u.findings)}\n\n${u.text ?? "No text yet."}${u.proof?.length ? `\n\nWhat it claims, and where that comes from:\n${u.proof.map((p) => `  “${p.says}”\n      ${p.facts.map((x) => `${x.fact} (${x.source})`).join("\n      ")}`).join("\n")}` : ""}`);
             break;
         }
         case "approve":
             need(ids[0], "the id");
             for (const id of ids)
-                console.log(`Approved ${id} -> ${f.approve(id)}`);
+                console.log(`Approved ${id} -> ${f.approve(id, "person", { anyway: v.anyway })}`);
             break;
         case "back": {
             const r = f.back(need(ids[0], "the id"), need(v.fix, '--fix "what should change"'), { station: v.station, learn: v.learn });
@@ -324,7 +332,7 @@ else if (cmd !== "factory")
 async function run(cmd) {
     const p = new Project(v.config);
     /* a much smaller export is usually a partial one: stop before anything reads it */
-    if (["ask", "evolve", "accounts", "audience", "audit", "report"].includes(cmd) || (cmd === "memory" && positionals[1] === "sync") || (cmd === "lessons" && positionals[1] === "promote")) {
+    if (["ask", "evolve", "accounts", "audience", "audit", "report"].includes(cmd) || (cmd === "memory" && positionals[1] === "sync") || (cmd === "lessons" && ["promote", "check"].includes(positionals[1] ?? ""))) {
         if (p.drops.length && !v["accept-drop"]) {
             console.error(dropMessage(p.drops));
             process.exit(1);
@@ -523,7 +531,7 @@ async function run(cmd) {
                             console.log(`  ${r.id} repeats ${r.same_as}: check that agents call list_lessons with a topic before this kind of work.`);
                     }
                     for (const c of st.conflicts)
-                        console.log(`\n! ${c.a} and ${c.b} may contradict (${c.why}). Retire the stale one: \`allbound lessons reject <id>\`.`);
+                        console.log(`\n! ${c.a} and ${c.b} may contradict (${c.why}). Retire the stale one: \`allbound lessons reject <id>\`, or if both are right: \`allbound lessons keep ${c.a} ${c.b}\`.`);
                 }
                 else if (sub === "add") {
                     if (!v.q) {
@@ -550,8 +558,65 @@ async function run(cmd) {
                         console.log(`Rejected ${retired.id} and kept the correction as ${lesson.id} (${tag(lesson)}). Agents see it in list_lessons now.${synced}`);
                         break;
                     }
+                    const gone = memoryConfig(p.config) ? " `allbound memory sync` takes it out of memory too." : "";
+                    if (sub === "reject" && v["same-as"]) {
+                        const l = p.lessons.decide(id, "rejected", { sameAs: v["same-as"] });
+                        console.log(`Retired ${l.id}: ${l.same_as} says the same and stays.${gone}`);
+                        break;
+                    }
+                    const was = p.lessons.all().find((x) => x.id === id)?.status;
                     const l = p.lessons.decide(id, sub === "approve" ? "approved" : "rejected", { confidence: conf() });
-                    console.log(l.status === "approved" ? `Approved ${l.id} (${tag(l)}). Agents see it in list_lessons now.${synced}` : `Rejected ${l.id}. Agents proposing it again get "rejected" back.`);
+                    console.log(l.status === "approved" ? `Approved ${l.id} (${tag(l)}). Agents see it in list_lessons now.${synced}` : `Rejected ${l.id}. Agents proposing it again get "rejected" back.${was === "approved" ? gone : ""}`);
+                }
+                else if (sub === "keep") {
+                    const ids = positionals.slice(2);
+                    if (!ids.length) {
+                        console.error("lessons keep needs the id, e.g. `allbound lessons keep 3f9a01bc`");
+                        process.exit(2);
+                    }
+                    for (const id of ids) {
+                        const l = p.lessons.keep(id);
+                        console.log(`Kept ${l.id}: looked at today, ${l.content}`);
+                    }
+                }
+                else if (sub === "check") {
+                    const limit = Number(v.limit ?? 7);
+                    if (!Number.isInteger(limit) || limit < 1)
+                        throw new Error("--limit is a whole number, 1 or more.");
+                    const c = care(p.lessons.all(), {
+                        tallies: outcomeTallies(p.ontology, p.store).tallies,
+                        days: Number(v.days ?? CARE_DAYS),
+                        now: v.now ? new Date(v.now) : undefined,
+                    });
+                    const items = c.items.slice(0, limit), more = c.items.length - items.length;
+                    if (v.json) {
+                        print({ checked: c.checked, items, more });
+                        break;
+                    }
+                    if (!c.checked) {
+                        console.log("No approved lessons yet, so nothing can be out of date.");
+                        break;
+                    }
+                    if (!items.length) {
+                        console.log(`Nothing to decide: ${c.checked} approved lesson${c.checked === 1 ? "" : "s"} checked.`);
+                        break;
+                    }
+                    console.log(`${c.items.length} thing${c.items.length === 1 ? "" : "s"} to decide, ${c.checked} approved lesson${c.checked === 1 ? "" : "s"} checked. Agents use them as they are until you do.`);
+                    const title = { data: "The exports no longer show it", conflict: "These two may contradict", duplicate: "These two say nearly the same", age: "Nobody has looked at it for a while" };
+                    const date = (l) => (l.confirmed_at ? `kept ${l.confirmed_at.slice(0, 10)}` : `approved ${(l.decided_at ?? "").slice(0, 10)}`);
+                    items.forEach((it, i) => {
+                        const { lesson: a, other: b } = it;
+                        console.log(`\n${i + 1}. ${title[it.why]}${it.why === "duplicate" ? "" : ` (${it.why === "data" ? "now " : ""}${it.detail})`}`);
+                        for (const l of b ? [a, b] : [a])
+                            console.log(`   ${l.id}  ${l.content}  (${date(l)})`);
+                        if (it.why === "duplicate")
+                            console.log(`   one is enough:   allbound lessons reject ${a.id} --same-as ${b.id}`);
+                        else
+                            console.log(`   drop it:         allbound lessons reject ${b ? "<id>" : a.id}   or say what is right instead: --fix "..."`);
+                        console.log(`   ${b ? "both are right: " : "still right:    "} allbound lessons keep ${a.id}${b ? ` ${b.id}` : ""}`);
+                    });
+                    if (more)
+                        console.log(`\n${more} more, shown once these are decided (or with --limit ${c.items.length}).`);
                 }
                 else if (sub === "promote") {
                     const all = outcomeCandidates(p.ontology, p.store, { minAccounts: Number(v.min ?? 5) });
@@ -616,10 +681,12 @@ async function run(cmd) {
                 else if (sub === "sync") {
                     const outcomes = outcomeItems(p.ontology, p.store), misses = missItems(p.trajectories()), lessons = lessonItems(p.lessons.all());
                     await mem.retain([...outcomes, ...misses, ...lessons], { wait: v.wait });
+                    /* a lesson a person retired must not live on in long-term memory */
+                    const { removed } = await mem.forget(p.lessons.retired().map((id) => `lesson-${id}`));
                     if (v.json)
-                        print({ outcomes: outcomes.length, misses: misses.length, lessons: lessons.length });
+                        print({ outcomes: outcomes.length, misses: misses.length, lessons: lessons.length, removed });
                     else
-                        console.log(`${outcomes.length} account outcomes, ${misses.length} agent misses and ${lessons.length} approved lessons sent to bank ${cfg.bank}${v.wait ? "" : " (processing in the background)"}. Re-running updates them in place.`);
+                        console.log(`${outcomes.length} account outcomes, ${misses.length} agent misses and ${lessons.length} approved lessons sent to bank ${cfg.bank}${v.wait ? "" : " (processing in the background)"}. Re-running updates them in place.${removed ? ` ${removed} retired lesson${removed === 1 ? "" : "s"} removed.` : ""}`);
                 }
                 else if (sub === "recall") {
                     const r = await mem.recall(needQ());

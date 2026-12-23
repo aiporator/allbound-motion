@@ -49,6 +49,10 @@ export interface Lesson {
   key?: string;
   /** the lesson a correction retired */
   replaces?: string;
+  /** the last time a person looked at it again and kept it */
+  confirmed_at?: string;
+  /** retired because that lesson says the same, not because it was wrong */
+  same_as?: string;
 }
 
 /** a lesson with every field filled in; lines written before 0.6 get the defaults */
@@ -79,17 +83,29 @@ export class Lessons {
     this.file = file;
   }
 
-  all(): FullLesson[] {
+  private lines(): Lesson[] {
     if (!existsSync(this.file)) return [];
+    return readFileSync(this.file, "utf8").split("\n").filter((x) => x.trim()).map((x) => JSON.parse(x) as Lesson);
+  }
+
+  all(): FullLesson[] {
     const by = new Map<string, Lesson>();
+    const kept = new Map<string, string>();
     const when = (l: Lesson) => l.decided_at ?? l.at;
-    for (const line of readFileSync(this.file, "utf8").split("\n")) {
-      if (!line.trim()) continue;
-      const l = JSON.parse(line) as Lesson;
+    for (const l of this.lines()) {
       const had = by.get(l.id);
       if (!had || when(l) >= when(had)) by.set(l.id, l);
+      if (l.confirmed_at && l.confirmed_at > (kept.get(l.id) ?? "")) kept.set(l.id, l.confirmed_at);
     }
-    return [...by.values()].sort((a, b) => a.at.localeCompare(b.at)).map(full);
+    /* confirming is not deciding: a keep on one branch never brings back what
+       a colleague retired on another, whatever order git merged the lines in */
+    return [...by.values()].map((l) => (kept.has(l.id) ? { ...l, confirmed_at: kept.get(l.id) } : l)).sort((a, b) => a.at.localeCompare(b.at)).map(full);
+  }
+
+  /** ids agents once relied on and no longer do: what has to leave long-term memory too */
+  retired(): string[] {
+    const once = new Set(this.lines().filter((l) => l.status === "approved").map((l) => l.id));
+    return this.all().filter((l) => l.status === "rejected" && once.has(l.id)).map((l) => l.id);
   }
 
   /** an agent's lesson becomes a draft; a person's is approved as written */
@@ -112,8 +128,12 @@ export class Lessons {
     /* the same lesson twice is one lesson; a rejected one stays rejected for agents.
        A correction is an event, not a fact: giving the same one again is what
        lessonStats counts as a repeat, so it is always written. */
-    const same = o.source === "correction" ? undefined : all.find((l) => (o.key && l.key === o.key) || l.content.toLowerCase() === text.toLowerCase());
-    if (same) return approved && same.status === "draft" ? this.decide(same.id, "approved") : same;
+    const hits = o.source === "correction" ? [] : all.filter((l) => (o.key && l.key === o.key) || l.content.toLowerCase() === text.toLowerCase());
+    let same = hits.find((l) => l.status === "approved") ?? hits.find((l) => l.status === "draft") ?? hits[0];
+    /* retired only because another lesson says the same: that one is the answer, not "rejected" */
+    for (let i = 0; same?.status === "rejected" && same.same_as && i < all.length; i++) same = all.find((l) => l.id === same!.same_as) ?? { ...same, same_as: undefined };
+    /* a person may bring back what was once rejected; an agent may not */
+    if (same && !(approved && same.status === "rejected")) return approved && same.status === "draft" ? this.decide(same.id, "approved") : same;
     const at = new Date().toISOString();
     const l: Lesson = {
       id: createHash("sha256").update(text + at).digest("hex").slice(0, 8),
@@ -134,13 +154,28 @@ export class Lessons {
   }
 
   /** approve a draft, or reject a draft or a rule that went stale */
-  decide(id: string, status: "approved" | "rejected", { confidence }: { confidence?: number } = {}): FullLesson {
-    const l = this.all().find((x) => x.id === id);
+  decide(id: string, status: "approved" | "rejected", { confidence, sameAs }: { confidence?: number; sameAs?: string } = {}): FullLesson {
+    const all = this.all();
+    const l = all.find((x) => x.id === id);
     if (!l) throw new Error(`No lesson ${id}. \`allbound lessons\` lists them.`);
     if (status === "approved" && l.status !== "draft") throw new Error(`Lesson ${id} is already ${l.status}.`);
     if (status === "rejected" && l.status === "rejected") throw new Error(`Lesson ${id} is already rejected.`);
     if (confidence !== undefined && (!Number.isFinite(confidence) || confidence < MIN_CONFIDENCE || confidence > 1)) throw new Error("confidence is a number from 0.5 to 1.");
-    const next: Lesson = { ...l, status, decided_at: new Date().toISOString(), ...(confidence !== undefined ? { confidence } : {}) };
+    if (sameAs !== undefined && (sameAs === id || !all.some((x) => x.id === sameAs && x.status === "approved"))) throw new Error(`--same-as needs the id of another approved lesson, the one that stays.`);
+    const decided_at = new Date().toISOString();
+    const next: Lesson = { ...l, status, decided_at, ...(confidence !== undefined ? { confidence } : {}), ...(sameAs ? { same_as: sameAs } : {}) };
+    this.append(next);
+    /* the same words approved twice (a correction given again) go together, or agents would still be served the copy */
+    if (status === "rejected" && !sameAs) for (const x of all) if (x.id !== id && x.status === "approved" && x.content.toLowerCase() === l.content.toLowerCase()) this.append({ ...x, status, decided_at });
+    return full(next);
+  }
+
+  /** a person looked at it again and it is still right */
+  keep(id: string): FullLesson {
+    const l = this.all().find((x) => x.id === id);
+    if (!l) throw new Error(`No lesson ${id}. \`allbound lessons\` lists them.`);
+    if (l.status !== "approved") throw new Error(`Lesson ${id} is ${l.status === "draft" ? "still a draft: approve or reject it" : "rejected: only approved lessons can be kept"}.`);
+    const next: Lesson = { ...l, confirmed_at: new Date().toISOString() };
     this.append(next);
     return full(next);
   }
@@ -185,11 +220,17 @@ export function overlap(a: string, b: string): number {
   return hit / s.size;
 }
 
-const negated = (t: string) => NEG.test(t);
+export const negated = (t: string) => NEG.test(t);
 const SAME = 0.6;
 
+/** a person has seen both since both were decided, and kept both */
+export function settled(a: Lesson, b: Lesson): boolean {
+  const last = [a.decided_at ?? a.at, b.decided_at ?? b.at].sort()[1]!;
+  return Boolean(a.confirmed_at && b.confirmed_at && a.confirmed_at >= last && b.confirmed_at >= last);
+}
+
 export interface Recall {
-  lessons: Pick<FullLesson, "id" | "kind" | "content" | "context" | "source" | "confidence" | "decided_at">[];
+  lessons: Pick<FullLesson, "id" | "kind" | "content" | "context" | "source" | "confidence" | "decided_at" | "confirmed_at">[];
   /** approved lessons left out by the filters or the size budget */
   held_back: number;
   /** how many of the served lessons matched the topic */
@@ -205,15 +246,17 @@ export function recall(all: FullLesson[], { topic, kind, minConfidence = MIN_CON
   const scored = fit.map((l) => ({ l, s: topic ? overlapAny(topic, `${l.content} ${l.context ?? ""}`) : 0 }));
   scored.sort((a, b) => b.s - a.s || b.l.confidence - a.l.confidence || (b.l.decided_at ?? b.l.at).localeCompare(a.l.decided_at ?? a.l.at));
   const out: Recall["lessons"] = [];
+  /* outcomes from the exports read alike, but each is about its own segment and channels */
+  const keys = new Map(approved.map((l) => [l.id, l.key]));
   let used = 0, matched = 0;
   for (const { l, s } of scored) {
     /* a correction given twice, in the same or other words, is served once */
-    if (out.some((x) => overlap(x.content, l.content) >= SAME && negated(x.content) === negated(l.content))) continue;
+    if (out.some((x) => !(keys.get(x.id) && l.key) && overlap(x.content, l.content) >= SAME && negated(x.content) === negated(l.content))) continue;
     const size = l.content.length + (l.context?.length ?? 0);
     if (used + size > maxChars) continue;
     used += size;
     if (s > 0) matched++;
-    out.push({ id: l.id, kind: l.kind, content: l.content, ...(l.context ? { context: l.context } : {}), source: l.source, confidence: l.confidence, decided_at: l.decided_at });
+    out.push({ id: l.id, kind: l.kind, content: l.content, ...(l.context ? { context: l.context } : {}), source: l.source, confidence: l.confidence, decided_at: l.decided_at, ...(l.confirmed_at ? { confirmed_at: l.confirmed_at } : {}) });
   }
   return { lessons: out, held_back: unique(approved).length - out.length, matched };
 }
@@ -227,7 +270,7 @@ function overlapAny(topic: string, text: string): number {
 }
 
 /* newest first wins, so a repeated correction counts once */
-function unique<T extends Lesson>(ls: T[]): T[] {
+export function unique<T extends Lesson>(ls: T[]): T[] {
   const by = new Map<string, T>();
   for (const l of ls) by.set(l.content.toLowerCase(), l);
   return [...by.values()];
@@ -260,6 +303,7 @@ export function lessonStats(all: FullLesson[]): LessonStats {
   for (let i = 0; i < approved.length; i++) {
     for (let j = i + 1; j < approved.length; j++) {
       const a = approved[i]!, b = approved[j]!;
+      if (settled(a, b)) continue;
       if (a.key && b.key && flip(a.key) === b.key) conflicts.push({ a: a.id, b: b.id, why: "the same segment with the channels the other way round" });
       else if (overlap(a.content, b.content) >= SAME && negated(a.content) !== negated(b.content)) conflicts.push({ a: a.id, b: b.id, why: "similar words, one says no" });
     }

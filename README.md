@@ -6,7 +6,8 @@
 
 <p align="center">
   <b>Which accounts should we work this week, and why?</b><br>
-  One list for outbound, inbound and ads, from the exports you already have.
+  One list for outbound, inbound and ads, from the exports you already have.<br>
+  An open-source GTM engine for Claude Code, Codex and Cursor.
 </p>
 
 <p align="center">
@@ -51,15 +52,15 @@ You need Node 20 or newer. No API key, no account with us.
 **A starter folder**, your own repository with scripts, agent guide and skills:
 
 ```bash
-npx -y https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz init --starter --site your-domain.com my-allbound
+npx -y https://www.aiporate.com/allbound/allbound-motion-0.11.0.tgz init --starter --site your-domain.com my-allbound
 cd my-allbound && npm install && npm run doctor
 ```
 
 **Any folder**, on exports you already have:
 
 ```bash
-npx -y https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz init
-npx -y https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz doctor
+npx -y https://www.aiporate.com/allbound/allbound-motion-0.11.0.tgz init
+npx -y https://www.aiporate.com/allbound/allbound-motion-0.11.0.tgz doctor
 ```
 
 **Just looking?** This runs everything on fictional data:
@@ -194,7 +195,7 @@ Three promises the code keeps (and the tests check):
 
 Point Allbound at a [Hindsight](https://github.com/hindsightai/hindsight) server and agents learn from outcomes: `allbound memory sync` sends what happened per account (signals, touches by channel, meetings, revenue), agents get `recall_memory` and `reflect_memory` through MCP, and `allbound memory learnings --out LEARNINGS.md` writes the week's lessons to a file you review in git. Off by default, no extra dependency. [docs/memory.md](docs/memory.md)
 
-Lessons have two layers, with or without memory. Agents propose drafts (`propose_lesson`); a person approves them (`allbound lessons approve <id>`); agents rely only on approved ones (`list_lessons`). Each lesson is a rule or a playbook, with its source and a confidence. `allbound lessons promote` proposes drafts only from clear outcomes in your exports, `lessons reject <id> --fix "..."` keeps a person's correction, and agents get a small block that fits the work at hand. `allbound lessons` counts corrections a person had to give twice: that number should fall to zero. [docs/concepts.md](docs/concepts.md#lessons)
+Lessons have two layers, with or without memory. Agents propose drafts (`propose_lesson`); a person approves them (`allbound lessons approve <id>`); agents rely only on approved ones (`list_lessons`). Each lesson is a rule or a playbook, with its source and a confidence. `allbound lessons promote` proposes drafts only from clear outcomes in your exports, `lessons reject <id> --fix "..."` keeps a person's correction, and agents get a small block that fits the work at hand. `allbound lessons` counts corrections a person had to give twice: that number should fall to zero. `allbound lessons check` is the short weekly list of lessons that went stale: the exports no longer show it, two clash, or nobody has looked for 90 days. A person keeps or drops each one. [docs/concepts.md](docs/concepts.md#lessons)
 
 </details>
 
@@ -247,7 +248,7 @@ $ npm run doctor
 <summary><b>Commands and config</b></summary>
 
 ```bash
-npm install https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz
+npm install https://www.aiporate.com/allbound/allbound-motion-0.11.0.tgz
 ```
 
 `allbound.config.json` names your sources and the entity each one feeds:
@@ -288,7 +289,7 @@ Commit `.allbound/` to git. Your ontology's history is then your repository's hi
 <summary><b>Connect Claude Desktop, Cursor or your own agent (MCP)</b></summary>
 
 ```bash
-claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz mcp --config /path/to/allbound.config.json
+claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.11.0.tgz mcp --config /path/to/allbound.config.json
 ```
 
 In a starter folder Claude Code finds the server by itself (`.mcp.json`) and the four skills in `.claude/skills/` (`allbound-setup`, `allbound-weekly`, `allbound-accounts`, `allbound-factory`).
@@ -298,7 +299,7 @@ Claude Desktop or Cursor (`mcpServers` in the client's config):
 ```json
 {
   "mcpServers": {
-    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz", "mcp", "--config", "/path/to/allbound.config.json"] }
+    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.11.0.tgz", "mcp", "--config", "/path/to/allbound.config.json"] }
   }
 }
 ```
@@ -337,15 +338,18 @@ Then tell your agent *"run the content factory"*. The `allbound-factory` skill d
 flowchart LR
   B[Brief] --> P[Plan] --> W[Write<br/>one agent per channel] --> C{Follows<br/>the rules?}
   C -->|no, with the reason| W
-  C -->|yes| E[Edit] --> Y[A person says yes] --> F[content/]
+  C -->|yes| E[Edit] --> R{Every claim<br/>has a source?}
+  R -->|no, with the sentence| E
+  R -->|yes| Y[A person says yes] --> F[content/]
 ```
 
 - **It names what is wrong.** `"€19" is not in the facts.` `"miracle" is on the never list.` Plain rules, no model, the same answer every time.
+- **It asks for proof.** A reviewer that did not write the text names a source for every claim, sentence by sentence: *"Dermatologists love it." is not proven.* It cannot wave a draft through: the engine refuses a review that skips a sentence, names a fact that does not exist, or names one that has a different number.
 - **It stops.** After three tries a person looks.
-- **Change it once.** New price in `factory.json`, then `npx allbound factory recheck --reopen`: every finished piece with the old price goes back to be corrected.
+- **Change it once.** New price in `factory.json`, then `npx allbound factory recheck --reopen`: every finished piece with the old price goes back to be corrected. That also finds sentences without a number whose fact is gone.
 - **It learns.** `factory back <id> --fix "why" --learn` gives your reason to every later piece.
 
-It does not call a model, does not publish, and does not see a claim without a digit ("the best ever"). That is what the editor and the person are for.
+The engine does not call a model and does not publish. Whether a fact really says the same as a sentence is the judgement of your agent, so the last word is a person's: `factory show <id>` lists what a piece claims and where that comes from.
 
 </details>
 

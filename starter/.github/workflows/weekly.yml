@@ -1,4 +1,4 @@
-# Wochenbericht: jeden Montag früh Audit und Report, als Zusammenfassung des
+# Wochenbericht: jeden Montag früh Audit, Regeln zum Nachsehen und Report, als Zusammenfassung des
 # Laufs und als report.html zum Herunterladen. Läuft nur in privaten
 # Repositories. Deine Exporte sind git-ignoriert; damit der Lauf Daten hat,
 # lege ein Repository-Secret EXPORTS_URL an: ein privater Link auf eine ZIP
@@ -40,6 +40,7 @@ jobs:
         if: steps.doctor.outputs.ready == '1'
         run: |
           { echo '### Audit'; echo '```'; npm run -s audit; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### Regeln, über die ihr entscheiden solltet'; echo '```'; npm run -s lessons:check; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           npm run -s report
       - uses: actions/upload-artifact@v4
         if: steps.doctor.outputs.ready == '1'

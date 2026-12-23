@@ -116,12 +116,12 @@ const MEMORY_TOOLS = [
 const FACTORY_TOOLS = [
     {
         name: "factory_next",
-        description: "The content factory gives you one job: your role, the brief, the plan, the rules and, when a draft came back, `fix` with the exact reasons. Do only this job, then call factory_submit with its `job` id. Several agents can call it at once; nobody gets the same job twice. When you get `fix`, change what it names and leave the rest.",
+        description: "The content factory gives you one job: your role, the brief, the plan, the rules and, when a draft came back, `fix` with the exact reasons. Do only this job, then call factory_submit with its `job` id. Several agents can call it at once; nobody gets the same job twice. When you get `fix`, change what it names and leave the rest. A review job has `sentences`, `facts` and `answer` instead: you judge, you do not rewrite.",
         inputSchema: { type: "object", properties: { agent: { type: "string", description: "a name for yourself in the log, e.g. writer-2" } }, additionalProperties: false },
     },
     {
         name: "factory_submit",
-        description: "Hand in the full text for a job. It is checked against the brand rules at once: it moves on, or comes back with what is wrong. Hand in only the text itself, no comments. A finished piece waits for a person; you cannot approve it.",
+        description: "Hand in the full text for a job. It is checked against the brand rules at once: it moves on, or comes back with what is wrong. Hand in only the text itself, no comments. For a review job hand in one line per sentence as its `answer` says; an incomplete review is refused. A finished piece waits for a person; you cannot approve it.",
         inputSchema: { type: "object", required: ["job", "text"], properties: { job: { type: "string" }, text: { type: "string" }, agent: { type: "string" } }, additionalProperties: false },
     },
     {

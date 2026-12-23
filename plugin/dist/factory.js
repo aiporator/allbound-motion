@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join, resolve, sep } from "node:path";
 import { check } from "./checks.js";
 import { Lessons, recall } from "./lessons.js";
+import { claimsIn, factId, outdated, readReview, REVIEW_ANSWER } from "./review.js";
 export const FACTORY_FILE = "factory.json";
 const LEASE = 30 * 60_000;
 const NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/i;
@@ -26,6 +27,7 @@ export const FACTORY_TEMPLATE = {
         { name: "plan", role: "Strategist", per: "order", job: "Read the brief and write the one message all channels share, and why the reader should care. Five sentences at most." },
         { name: "write", role: "Writer", job: "Write the piece for this channel from the plan. Only use facts from the rules." },
         { name: "edit", role: "Editor", job: "You did not write this. Cut what is not needed, make it sound like the voice, and check that it says what the plan says. Return the full text." },
+        { name: "review", role: "Reviewer", review: true, job: "You did not write this and you do not rewrite it. Take each sentence and ask: if this were false, would a buyer be misled about the product, the price, the company or what others say? Then it is a claim, also without a number: results, comparisons, superlatives, promises. It passes when a fact carries what a normal reader understands; the wording may differ. If no fact does, or you doubt it, it is open. Greetings, questions, calls to action, scene-setting and remarks about the reader are no claim, unless one hides in them." },
     ],
     max_tries: 3,
     out: "content",
@@ -57,6 +59,9 @@ export function readFactory(file) {
             bad("every station needs a name, a role and a job.");
     if (new Set(names).size !== names.length)
         bad("two stations have the same name.");
+    for (const [i, s] of c.stations.entries())
+        if (s.review && !c.stations.slice(0, i).some((x) => !x.review && (x.per ?? "piece") === (s.per ?? "piece")))
+            bad(`"${s.name}" reviews, so a station that writes has to come before it.`);
     return c;
 }
 export class Factory {
@@ -82,6 +87,11 @@ export class Factory {
         appendFileSync(this.file, JSON.stringify(e) + "\n");
     }
     line(per) { return this.config.stations.filter((s) => (s.per ?? "piece") === per); }
+    /** who corrects what a review found: the last station before it that writes */
+    writerBefore(line, name = "") {
+        const end = line.findIndex((s) => s.name === name);
+        return line.slice(0, end < 0 ? undefined : end).filter((s) => !s.review).at(-1);
+    }
     stationsOf(u) { return this.line(u.channel ? "piece" : "order"); }
     /** the state, read from the log */
     units() {
@@ -89,7 +99,7 @@ export class Factory {
         const pieces = (o, channels, plan) => {
             for (const channel of channels) {
                 const id = `${o.id}/${channel}`;
-                us.set(id, { id, order: o.id, title: o.title, brief: o.brief, channel, station: this.line("piece")[0].name, status: "ready", try: 1, seq: 0, findings: [], ...(plan ? { plan } : {}) });
+                us.set(id, { id, order: o.id, title: o.title, brief: o.brief, channel, station: this.line("piece")[0].name, status: "ready", try: 1, round: 1, seq: 0, findings: [], ...(plan ? { plan } : {}) });
             }
         };
         const channels = new Map();
@@ -100,7 +110,7 @@ export class Factory {
                 channels.set(e.id, e.channels);
                 const first = this.line("order")[0];
                 if (first)
-                    us.set(e.id, { id: e.id, order: e.id, title: e.title, brief: e.brief, station: first.name, status: "ready", try: 1, seq: 0, findings: [] });
+                    us.set(e.id, { id: e.id, order: e.id, title: e.title, brief: e.brief, station: first.name, status: "ready", try: 1, round: 1, seq: 0, findings: [] });
                 else
                     pieces(e, e.channels);
                 continue;
@@ -116,16 +126,28 @@ export class Factory {
             }
             u.seq++;
             delete u.claim;
-            if (e.type === "submit") {
-                u.text = e.text;
+            if (e.type === "submit" || e.type === "review") {
+                const line = this.stationsOf(u);
                 u.findings = e.findings;
+                if (e.type === "submit") {
+                    u.text = e.text;
+                    delete u.proof;
+                }
+                else
+                    u.proof = e.proof;
                 if (e.findings.length) {
-                    u.try++;
+                    if (e.type === "submit")
+                        u.try++;
+                    else {
+                        u.round++;
+                        u.station = this.writerBefore(line, u.station).name;
+                    }
                     if (e.stuck)
                         u.status = "stuck";
                     continue;
                 }
-                const line = this.stationsOf(u);
+                if (e.type === "review")
+                    u.round = 1;
                 const next = line[line.findIndex((s) => s.name === u.station) + 1];
                 u.try = 1;
                 if (next)
@@ -141,6 +163,7 @@ export class Factory {
                 u.station = e.station;
                 u.status = "ready";
                 u.try = 1;
+                u.round = 1;
                 u.findings = e.findings;
             }
             else
@@ -166,6 +189,12 @@ export class Factory {
         /* only facts count. A number that is just in the brief would send every draft back. */
         const missing = check(b, { facts: this.facts() }).filter((f) => f.rule === "number").map((f) => f.found);
         return { id, channels: want, ...(missing.length ? { warning: `The brief uses ${missing.join(", ")}, which is in no fact. Add it to brand.facts in ${FACTORY_FILE} with its source, or drafts that use it come back.` } : {}) };
+    }
+    /** what is wrong with a finished text today: the rules, and claims whose fact is gone */
+    wrong(u) {
+        const f = check(u.text, this.rules(u));
+        /* a wrong number already names its sentence */
+        return [...f, ...outdated(u.proof ?? [], this.config.brand.facts).filter((o) => !f.some((x) => x.rule === "number" && o.found.includes(x.found)))];
     }
     facts() { return this.config.brand.facts.map((f) => f.fact); }
     rules(u) {
@@ -197,13 +226,21 @@ export class Factory {
     job(u) {
         const s = this.config.stations.find((x) => x.name === u.station);
         const got = recall(this.lessons.all(), { topic: `${u.channel ?? ""} ${u.title}`, maxChars: 1200 }).lessons.map((l) => l.content);
+        const fix = u.findings.length ? { fix: u.findings } : {}, lessons = got.length ? { lessons: got } : {};
+        if (s.review)
+            return {
+                job: jobId(u), order: u.title, ...(u.channel ? { channel: u.channel } : {}), station: s.name, role: s.role, do: s.job,
+                sentences: claimsIn(u.text).map((x, i) => `${i + 1} ${x}`),
+                facts: this.config.brand.facts.map((f) => `${factId(f)} ${f.fact} (source: ${f.source})`),
+                answer: REVIEW_ANSWER, ...fix, ...lessons,
+            };
         return {
             job: jobId(u), order: u.title, ...(u.channel ? { channel: u.channel } : {}), station: s.name, role: s.role, do: s.job, brief: u.brief,
             ...(u.plan ? { plan: u.plan } : {}),
             ...(u.text ? { text: u.text } : {}),
-            ...(u.findings.length ? { fix: u.findings } : {}),
+            ...fix,
             rules: { voice: this.config.brand.voice, ...(u.channel ? { format: this.config.channels[u.channel]?.format } : {}), ...this.rules(u) },
-            ...(got.length ? { lessons: got } : {}),
+            ...lessons,
         };
     }
     submit(job, text, by = "agent") {
@@ -213,19 +250,36 @@ export class Factory {
         const t = text.trim();
         if (t.length > MAX_TEXT)
             throw new Error(`Keep a piece under ${MAX_TEXT} characters.`);
-        const findings = check(t, this.rules(u));
         const max = this.config.max_tries ?? 3;
+        if (this.config.stations.find((s) => s.name === u.station)?.review)
+            return this.review(u, t, max, by);
+        const findings = check(t, this.rules(u));
         const stuck = findings.length > 0 && u.try >= max;
         this.log({ at: new Date().toISOString(), by, type: "submit", job, text: t, try: u.try, findings, ...(stuck ? { stuck } : {}) });
-        const after = this.units().find((x) => x.id === u.id);
         return {
             pass: !findings.length, findings,
             next: stuck ? `Stopped after ${max} tries. A person looks at it now.`
                 : findings.length ? `Back to ${u.station}, try ${u.try + 1} of ${max}. Ask for the next job to get it with these reasons.`
-                    : after.status === "waiting" ? "Finished. A person approves it."
-                        : after.status === "done" ? `The plan stands. ${this.units().filter((x) => x.order === u.order && x.channel).length} pieces are open now.`
-                            : `On to ${after.station}.`,
+                    : this.whereNow(u),
         };
+    }
+    review(u, answer, max, by) {
+        const { open, proof } = readReview(answer, u.text, this.config.brand.facts);
+        const stuck = open.length > 0 && u.round >= max;
+        this.log({ at: new Date().toISOString(), by, type: "review", job: jobId(u), try: u.round, findings: open, proof, ...(stuck ? { stuck } : {}) });
+        const n = `${open.length} open ${open.length === 1 ? "claim" : "claims"}`;
+        return {
+            pass: !open.length, findings: open,
+            next: stuck ? `Still ${n} after ${max} reviews. A person looks at it now.`
+                : open.length ? `${n}. Back to ${this.writerBefore(this.stationsOf(u), u.station).name}, then a new review, ${u.round + 1} of ${max}.`
+                    : this.whereNow(u),
+        };
+    }
+    whereNow(u) {
+        const all = this.units(), now = all.find((x) => x.id === u.id);
+        return now.status === "waiting" ? "Finished. A person approves it."
+            : now.status === "done" ? `The plan stands. ${all.filter((x) => x.order === u.order && x.channel).length} pieces are open now.`
+                : `On to ${now.station}.`;
     }
     find(id) {
         const u = this.units().find((x) => x.id === id);
@@ -233,12 +287,16 @@ export class Factory {
             throw new Error(`No piece ${id}. \`allbound factory status\` lists them.`);
         return u;
     }
-    /** a person's yes. The rules may have changed since the draft passed, so it is checked again. */
-    approve(id, by = "person") {
+    /** a person's yes. The rules may have changed since the draft passed, so it is checked again.
+        `anyway` overrules a reviewer whose open claims a person can answer for; it never overrules the rules. */
+    approve(id, by = "person", { anyway = false } = {}) {
         const u = this.find(id);
-        if (u.status !== "waiting")
+        const claims = u.status === "stuck" && u.findings.every((x) => x.rule === "claim");
+        if (claims && !anyway)
+            throw new Error(`${id} has open claims:\n${u.findings.map((x) => `  - ${x.says}`).join("\n")}\nAdd the fact with its source to ${FACTORY_FILE} and send it back, or take responsibility for them: \`allbound factory approve ${id} --anyway\`.`);
+        if (u.status !== "waiting" && !claims)
             throw new Error(`${id} is ${u.status}, not waiting for approval.`);
-        const f = check(u.text, this.rules(u));
+        const f = this.wrong(u);
         if (f.length)
             throw new Error(`${id} no longer follows the rules:\n${f.map((x) => `  - ${x.says}`).join("\n")}\nSend it back: \`allbound factory recheck --reopen\`.`);
         const root = resolve(this.dir, this.config.out ?? "content");
@@ -261,6 +319,8 @@ export class Factory {
         const to = station ?? (u.status === "stuck" ? u.station : line[0].name);
         if (!line.some((s) => s.name === to))
             throw new Error(`Station is one of ${line.map((s) => s.name).join(", ")}.`);
+        if (!u.text && line.find((s) => s.name === to)?.review)
+            throw new Error(`${id} has no text to review yet.`);
         /* the lesson first: if it is refused, nothing has moved */
         const lesson = learn ? this.lessons.add(note, { by: "person", approved: true, source: "correction", context: `factory, ${id}` }) : undefined;
         this.log({ at: new Date().toISOString(), by, type: "back", unit: id, station: to, findings: [{ rule: "person", says: note.trim() }] });
@@ -275,11 +335,13 @@ export class Factory {
     /** after a rule or a fact changed: which finished pieces are wrong now */
     recheck({ reopen = false, by = "person" } = {}) {
         const out = this.units().filter((u) => u.channel && (u.status === "approved" || u.status === "waiting"))
-            .map((u) => ({ id: u.id, status: u.status, findings: check(u.text, this.rules(u)) })).filter((x) => x.findings.length);
-        const last = this.line("piece").at(-1).name;
+            .map((u) => ({ id: u.id, status: u.status, findings: this.wrong(u) })).filter((x) => x.findings.length);
+        const line = this.line("piece"), last = this.writerBefore(line).name;
+        /* only a fact was changed or reworded: the text may still be right, so it is reviewed before anyone edits */
+        const again = line.filter((s) => s.review).at(-1)?.name ?? last;
         if (reopen)
             for (const x of out)
-                this.log({ at: new Date().toISOString(), by, type: "back", unit: x.id, station: last, findings: x.findings });
+                this.log({ at: new Date().toISOString(), by, type: "back", unit: x.id, station: x.findings.every((f) => f.rule === "claim") ? again : last, findings: x.findings });
         return out;
     }
     /** how many drafts pass on the first try, and which rule sends most of them back */
@@ -287,7 +349,7 @@ export class Factory {
         const at = new Map();
         const rules = new Map();
         for (const e of this.events()) {
-            if (e.type !== "submit")
+            if (e.type !== "submit" && e.type !== "review")
                 continue;
             const s = e.job.split("#")[1].split(".")[0];
             const x = at.get(s) ?? { first: 0, passed: 0 };
@@ -298,7 +360,7 @@ export class Factory {
             }
             at.set(s, x);
             for (const f of e.findings) {
-                const k = `${f.rule}${f.found ? `: ${f.found}` : ""}`;
+                const k = `${f.rule}${f.found && f.rule !== "claim" ? `: ${f.found}` : ""}`;
                 rules.set(k, (rules.get(k) ?? 0) + 1);
             }
         }

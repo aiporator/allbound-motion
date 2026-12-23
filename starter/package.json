@@ -17,9 +17,10 @@
     "evolve:commit": "allbound evolve --commit",
     "lessons": "allbound lessons",
     "lessons:promote": "allbound lessons promote",
+    "lessons:check": "allbound lessons check",
     "mcp": "allbound mcp"
   },
   "dependencies": {
-    "allbound-motion": "https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz"
+    "allbound-motion": "https://www.aiporate.com/allbound/allbound-motion-0.11.0.tgz"
   }
 }

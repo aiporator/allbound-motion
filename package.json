@@ -1,6 +1,6 @@
 {
   "name": "allbound-motion",
-  "version": "0.9.0",
+  "version": "0.11.0",
   "description": "An evolving GTM ontology for outbound, inbound and ads. Agents query it, their gaps become small versioned changes, every change is evaluated before it ships.",
   "license": "Apache-2.0",
   "author": "Aiporate <start@aiporate.com> (https://www.aiporate.com)",

@@ -8,7 +8,7 @@ description: "Set up Allbound Motion on a team's own exports and check what is s
 ## Running the commands
 
 - In a project made from the starter (`allbound-motion` is in its package.json): `npx allbound <command>` or the npm scripts (`npm run doctor`, `npm run tracking`, ...) use the installed copy.
-- Anywhere else: `npx -y https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz <command>`.
+- Anywhere else: `npx -y https://www.aiporate.com/allbound/allbound-motion-0.11.0.tgz <command>`.
 - Never run a bare `npx allbound` outside such a project: that name is not on npm, so it would fetch whatever someone else publishes under it.
 
 ## Requirements

@@ -45,11 +45,11 @@ export class Memory {
     this.cfg = cfg;
   }
 
-  private async call<T>(path: string, body?: unknown, timeoutMs = 120_000): Promise<T> {
+  private async call<T>(path: string, body?: unknown, timeoutMs = 120_000, method = body === undefined ? "GET" : "POST"): Promise<T> {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (this.cfg.apiKey) headers.authorization = `Bearer ${this.cfg.apiKey}`;
     const res = await fetch(this.cfg.url + path, {
-      method: body === undefined ? "GET" : "POST",
+      method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
@@ -58,7 +58,7 @@ export class Memory {
     if (!res.ok) {
       let detail = text.slice(0, 300);
       try { const j = JSON.parse(text); if (typeof j.detail === "string") detail = j.detail; } catch { /* not json */ }
-      throw Object.assign(new Error(`Hindsight ${res.status} on ${path}: ${detail}`), { reached: true });
+      throw Object.assign(new Error(`Hindsight ${res.status} on ${path}: ${detail}`), { reached: true, status: res.status });
     }
     return (text ? JSON.parse(text) : {}) as T;
   }
@@ -80,6 +80,20 @@ export class Memory {
       sent += chunk.length;
     }
     return { sent };
+  }
+
+  /** removes documents Allbound wrote, with every fact Hindsight drew from them. One that is not there is fine. */
+  async forget(documentIds: string[]) {
+    let removed = 0;
+    for (const d of documentIds) {
+      try {
+        await this.call(this.bankPath(`/documents/${encodeURIComponent(d)}`), undefined, 60_000, "DELETE");
+        removed++;
+      } catch (e) {
+        if ((e as { status?: number }).status !== 404) throw e;
+      }
+    }
+    return { removed };
   }
 
   async recall(query: string, { maxTokens = 2048, types }: { maxTokens?: number; types?: string[] } = {}) {

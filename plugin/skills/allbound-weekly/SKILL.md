@@ -28,13 +28,14 @@ Run it in the team's project folder. The plugin brings the engine with it: do no
 5. `allbound audit`: compare the score and the ready decisions with last week.
 6. `allbound lessons promote`: a dry run of the outcomes in the exports clear enough for a lesson. On a yes, `allbound lessons promote --write` saves them as drafts.
 7. `allbound lessons`: read out the drafts, each with its kind, source, confidence and evidence. Approve, reject, or correct each one only on a yes (`allbound lessons approve <id>`, `reject <id>`, or `reject <id> --fix "the right lesson"`), then commit `.allbound/lessons.jsonl`. Report the repeated corrections: when a person had to give the same correction twice, agents did not call `list_lessons` before that work. The number should fall to zero.
-8. If `allbound memory status` shows memory is on: `allbound memory sync`, then `allbound memory learnings --out LEARNINGS.md`. Summarise what changed against last week's file and commit it with the rest. Suggest which of its lessons to keep with `allbound lessons add`; do not add one without a yes.
-9. If doctor reported tracking findings, `allbound tracking` and name the one fix that unblocks the most (usually one channel spelled two ways, or spend without a meeting source).
+8. `allbound lessons check`: at most seven approved lessons that need a second look, because the exports no longer show them, two clash, two say the same, or nobody has looked for 90 days. Read out each one with its reason and ask: keep, drop or correct? Only on a yes run the command it prints (`lessons keep <id>`, `reject <id>`, `reject <id> --fix "..."`, `reject <id> --same-as <id>`). Never decide for the person, not even for the obvious ones.
+9. If `allbound memory status` shows memory is on: `allbound memory sync`, then `allbound memory learnings --out LEARNINGS.md`. The sync also takes lessons that were dropped out of memory. Summarise what changed against last week's file and commit it with the rest. Suggest which of its lessons to keep with `allbound lessons add`; do not add one without a yes.
+10. If doctor reported tracking findings, `allbound tracking` and name the one fix that unblocks the most (usually one channel spelled two ways, or spend without a meeting source).
 
 ## Rules
 
 - Agents propose, people commit. Never commit an evolution without a yes in this conversation.
-- The same for lessons: never approve a draft, or add a lesson, without a yes.
+- The same for lessons: never approve a draft, add a lesson, or keep or drop one, without a yes.
 - If a command stops because an export shrank, say which file and by how much and ask for a full re-export. Use `--accept-drop` only when the person confirms the drop is real.
 - Keep it lean: a change no logged question needs is rejected by design; do not work around that.
 

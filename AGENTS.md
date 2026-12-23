@@ -24,7 +24,9 @@ Run `npm test` before you say a change works. Node 20 or newer.
 | `src/project.ts` | config plus the `.allbound/` state folder |
 | `src/evolve.ts` | gaps, proposals, evaluation by replay |
 | `src/lessons.ts` | lessons: agent drafts, approved by people |
+| `src/care.ts` | the weekly second look at approved lessons: it lists, people decide |
 | `src/guard.ts` | stops reads of an export that shrank sharply |
+| `src/review.ts` | reads a reviewer's answer strictly: every sentence, only real facts, numbers in the fact that is named |
 | `src/factory.ts` | the content factory: orders, stations, claims, approvals, all read from an append-only log |
 | `src/checks.ts` | the rules a draft has to pass. No imports: the website runs this file in the browser |
 | `skills/` | the four agent skills; copied into the starter |

@@ -9,7 +9,7 @@
 Claude Code:
 
 ```bash
-claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz mcp --config /abs/path/allbound.config.json
+claude mcp add allbound -- npx -y https://www.aiporate.com/allbound/allbound-motion-0.11.0.tgz mcp --config /abs/path/allbound.config.json
 ```
 
 Claude Desktop, Cursor and other clients:
@@ -17,7 +17,7 @@ Claude Desktop, Cursor and other clients:
 ```json
 {
   "mcpServers": {
-    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.9.0.tgz", "mcp", "--config", "/abs/path/allbound.config.json"] }
+    "allbound": { "command": "npx", "args": ["-y", "https://www.aiporate.com/allbound/allbound-motion-0.11.0.tgz", "mcp", "--config", "/abs/path/allbound.config.json"] }
   }
 }
 ```
@@ -35,7 +35,7 @@ Claude Desktop, Cursor and other clients:
 | `list_lessons` | `topic?`, `kind?`, `min_confidence?`, `max_chars?` | no. Approved lessons only, the ones matching `topic` first, within a size budget; drafts are counted |
 | `propose_lesson` | `content`, `context?`, `kind?`, `source?`, `confidence?` | adds one draft to `.allbound/lessons.jsonl`. Below 0.5 confidence it refuses; corrections come only from people |
 | `factory_next` | `agent?` | claims one content job for 30 minutes in `.allbound/factory.jsonl` |
-| `factory_submit` | `job`, `text`, `agent?` | adds one draft with its check result to the same log |
+| `factory_submit` | `job`, `text`, `agent?` | adds one draft with its check result, or one review, to the same log |
 | `factory_status` | | nothing |
 | `recall_memory` | `query`, `max_tokens?` | no (only with [memory](memory.md) on) |
 | `reflect_memory` | `query` | no (only with memory on) |

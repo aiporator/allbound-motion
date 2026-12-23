@@ -7,6 +7,8 @@ import { parseCsv, Store } from "./store.js";
 import { checkExports } from "./tracking.js";
 import { findDrops, readCounts } from "./guard.js";
 import { Lessons, lessonStats } from "./lessons.js";
+import { care, CARE_DAYS } from "./care.js";
+import { outcomeTallies } from "./promote.js";
 /* Self-serve setup. `init` lays out a project anyone can fill from their own
    exports; `doctor` says what is there, what is missing and how to fix each
    point, without writing anything. Neither needs an API key or a network. */
@@ -269,6 +271,7 @@ export function doctor(configPath = "allbound.config.json") {
         checks.push({ status: "warn", label: `No source for ${e.name}`, detail: purpose(e.name), fix: hint ? `Add { "name": "${hint.name}", "path": "exports/${hint.file}", "entity": "${e.name}" } to sources. From: ${hint.from}.` : undefined });
     }
     /* the audit on what is there, in memory: nothing is written */
+    let tallies;
     let score;
     let decisions;
     const next = [];
@@ -276,6 +279,7 @@ export function doctor(configPath = "allbound.config.json") {
         try {
             const store = new Store(loaded, dir);
             const o = ground(loaded, (s) => store.columns(s.name));
+            tallies = outcomeTallies(o, store).tallies;
             const a = audit(o, store);
             score = a.score;
             decisions = { ready: a.decisions.filter((d) => d.status === "ready").length, partial: a.decisions.filter((d) => d.status === "partial").length, blocked: a.decisions.filter((d) => d.status === "blocked").length };
@@ -295,14 +299,18 @@ export function doctor(configPath = "allbound.config.json") {
     const lessonFile = join(state, "lessons.jsonl");
     if (existsSync(lessonFile)) {
         try {
-            const st = lessonStats(new Lessons(lessonFile).all());
+            const all = new Lessons(lessonFile).all();
+            const st = lessonStats(all);
             checks.push({
                 status: "ok",
                 label: `Lessons: ${st.approved} approved (${st.rules} rules, ${st.playbooks} playbooks), ${st.drafts} draft${st.drafts === 1 ? "" : "s"} waiting`,
                 detail: st.corrections ? `${st.corrections} correction${st.corrections === 1 ? "" : "s"}, ${st.repeated.length} given again although a lesson already said it. That number should fall to zero.` : undefined,
             });
             if (st.conflicts.length)
-                checks.push({ status: "warn", label: `Lessons: ${st.conflicts.length} pair${st.conflicts.length === 1 ? " may contradict" : "s may contradict"}`, detail: st.conflicts.map((c) => `${c.a} and ${c.b}: ${c.why}`).join("; "), fix: `Retire the stale one with \`${run.cli} lessons reject <id>\`, or replace it with \`--fix "..."\`.` });
+                checks.push({ status: "warn", label: `Lessons: ${st.conflicts.length} pair${st.conflicts.length === 1 ? " may contradict" : "s may contradict"}`, detail: st.conflicts.map((c) => `${c.a} and ${c.b}: ${c.why}`).join("; "), fix: `Retire the stale one with \`${run.cli} lessons reject <id>\`, or replace it with \`--fix "..."\`. If both are right: \`${run.cli} lessons keep ${st.conflicts[0].a} ${st.conflicts[0].b}\`.` });
+            const old = care(all, { tallies }).items.filter((x) => x.why !== "conflict");
+            if (old.length)
+                checks.push({ status: "warn", label: `Lessons: ${old.length} to look at again`, detail: `The exports no longer show it, it is there twice, or nobody has looked at it for ${CARE_DAYS} days.`, fix: `\`${run.cli} lessons check\` lists them with the command for each.` });
         }
         catch (e) {
             checks.push({ status: "warn", label: "lessons.jsonl cannot be read", detail: e.message, fix: "Each line must be one JSON object. Look at the last lines git merged." });

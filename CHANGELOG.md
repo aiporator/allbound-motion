@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.11.0 · 2026-12-23
+
+Lessons get a second look. An approved lesson used to be believed forever.
+
+- `allbound lessons check` lists what a person should decide on, seven at most: lessons the exports no longer show, two that clash, two that say nearly the same, and lessons nobody has looked at for 90 days. It changes nothing.
+- `allbound lessons keep <id>`: still right, ask again in 90 days. Keeping both of a pair settles it, for `lessons` and `doctor` too.
+- `allbound lessons reject <id> --same-as <id>`: retire one because the other says the same. An agent that proposes it again is pointed to the one that stays, not told "rejected".
+- `doctor`, the weekly skill and the starter's Monday run include the check.
+- Fixed: a dropped lesson stayed in long-term memory (Hindsight). `allbound memory sync` now deletes it there, with every fact drawn from it.
+- Fixed: when the same correction had been given twice, dropping one left the copy in use.
+- Fixed: a person adding a lesson that was once rejected was told it was kept, but it stayed rejected.
+- Fixed: outcomes of two segments read alike, so `list_lessons` served only one of them.
+- Fixed: `lessons promote` counted "Fintech" and "fintech" as two segments.
+
+## 0.10.0 · 2026-12-23
+
+A reviewer for the content factory. It does not write; it asks "says who?" of every sentence.
+
+- New station type, `"review": true`, and a `review` station at the end of the default line. The agent gets the numbered sentences and the facts, not the brief: a brief is not proof. For each sentence it answers `no claim`, `fact <id>` or `open: <reason>`.
+- The engine checks the review itself. A skipped sentence, a fact that does not exist, or a number that is not in the fact named for it: the review is refused and the job stays open.
+- One open claim sends the piece back to the last station that writes, with the sentence and the reason, then it is reviewed again. After `max_tries` reviews a person looks.
+- `factory show <id>` lists what a piece claims and the source of each claim.
+- `factory recheck` also finds sentences without a number whose fact was changed or removed. With `--reopen` those are reviewed first and only edited if they are really wrong.
+- `factory approve <id> --anyway`: a person can answer for claims the reviewer found no proof for. It never overrules the plain rules.
+- For library users: `brief` and `rules` in `Job` are optional now, a review job has neither.
+- An existing `factory.json` stays as it is. To add the reviewer, copy the `review` station from a new `factory init` to the end of `stations`.
+
 ## 0.9.0 · 2026-12-23
 
 The content factory: one brief in, one checked piece per channel out. It needs no exports.

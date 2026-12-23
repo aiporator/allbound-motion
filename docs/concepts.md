@@ -47,6 +47,14 @@ Since 0.6 a memory that writes too eagerly is treated as the main risk: a stale 
 - **Precedence.** Rules a team wrote in its own files (`AGENTS.md`, brand guides, claims) win over lessons; between lessons, higher confidence wins. `list_lessons` says so in every answer.
 - **The number that shows learning.** A *repeated correction* is one a person had to give although an approved lesson already said the same. `allbound lessons` and `doctor` count them; the count should fall to zero. When it does not, agents are not calling `list_lessons` before that kind of work. `doctor` also warns when two approved lessons may contradict each other.
 
+- **A second look.** A lesson is approved once and then believed forever, unless someone looks again. `allbound lessons check` is the short weekly list, seven at most, most urgent first:
+  1. *The exports no longer show it.* A lesson `lessons promote` took from the exports is counted again. It comes up when its channel stopped booking, or when the other one books at least half as often. One stray meeting is not enough. As long as the exports still show it, it never comes up for its age.
+  2. *Two may contradict.*
+  3. *Two say nearly the same.* `reject <id> --same-as <id>` retires one because the other stays. An agent that proposes it again is pointed to the one that stays.
+  4. *Nobody has looked at it for 90 days* (`--days`).
+
+  `allbound lessons keep <id>` says it is still right and starts the 90 days again; keeping both of a pair settles the pair. Nothing changes until a person decides, and no MCP tool does it. Lessons people wrote themselves cannot be checked against the exports, only by their age and against each other.
+
 Similarity is plain word overlap, no model and no dependency: enough to catch the same rule given twice in close wording, not a paraphrase.
 
 ## The export guard

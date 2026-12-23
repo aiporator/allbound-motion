@@ -26,11 +26,35 @@ export interface PromoteOptions {
   minAccounts?: number;
 }
 
+/** accounts a channel must have touched in a segment before it counts */
+export const MIN_ACCOUNTS = 5;
+
+export interface Tally {
+  /** accounts touched on that channel */
+  touched: number;
+  /** of those, with a meeting on or after the first such touch */
+  booked: number;
+}
+/** segment (lower case, or "all") -> channel -> tally */
+export type Tallies = Map<string, Map<string, Tally>>;
+
+/** a channel that clearly books: at least 2 meetings and 20% of the accounts touched */
+export const won = (t: Tally) => t.booked >= 2 && t.booked / t.touched >= 0.2;
+
+/** outcome:<segment>:<won>><lost>, the key of a lesson taken from the exports */
+export function parseOutcome(key = "") {
+  const m = /^outcome:(.*):([^:>]+)>([^:>]+)$/.exec(key);
+  return m ? { segment: m[1]!, won: m[2]!, lost: m[3]! } : undefined;
+}
+
 const day = (v: unknown) => String(v ?? "").slice(0, 10);
 
-export function outcomeCandidates(o: Ontology, store: Store, { minAccounts = 5 }: PromoteOptions = {}): Candidate[] {
+/** what the exports show per segment and channel */
+export function outcomeTallies(o: Ontology, store: Store): { tallies: Tallies; names: Map<string, string>; latest: string } {
+  const tally: Tallies = new Map();
+  const names = new Map([["all", "all"]]);
   const has = (e: string) => o.entities.some((x) => x.name === e);
-  if (!has("Account") || !has("Touch") || !has("Meeting")) return [];
+  if (!has("Account") || !has("Touch") || !has("Meeting")) return { tallies: tally, names, latest: "" };
 
   const segment = new Map<string, string>();
   for (const a of store.rows(o, "Account")) segment.set(String(a.id), String(a.industry ?? "").trim());
@@ -55,8 +79,6 @@ export function outcomeCandidates(o: Ontology, store: Store, { minAccounts = 5 }
   }
 
   /* per segment and channel: accounts touched, and accounts with a meeting on or after that first touch */
-  type Tally = { touched: number; booked: number };
-  const tally = new Map<string, Map<string, Tally>>();
   const count = (seg: string, ch: string, booked: boolean) => {
     const s = tally.get(seg) ?? new Map<string, Tally>();
     const t = s.get(ch) ?? { touched: 0, booked: 0 };
@@ -70,26 +92,32 @@ export function outcomeCandidates(o: Ontology, store: Store, { minAccounts = 5 }
     for (const [ch, d] of chans) {
       const booked = (meetings.get(acc) ?? []).some((m) => m >= d);
       count("all", ch, booked);
-      if (seg) count(seg, ch, booked);
+      /* "Fintech" and "fintech" are one segment */
+      if (seg) { const k = seg.toLowerCase(); if (!names.has(k)) names.set(k, seg); count(k, ch, booked); }
     }
   }
+  return { tallies: tally, names, latest };
+}
 
+export function outcomeCandidates(o: Ontology, store: Store, { minAccounts = MIN_ACCOUNTS }: PromoteOptions = {}): Candidate[] {
+  const { tallies, names, latest } = outcomeTallies(o, store);
   const out: Candidate[] = [];
-  for (const [seg, chans] of tally) {
+  for (const [key, chans] of tallies) {
+    const seg = names.get(key) ?? key;
     const enough = [...chans].filter(([, t]) => t.touched >= minAccounts);
-    const won = enough.filter(([, t]) => t.booked >= 2 && t.booked / t.touched >= 0.2).sort((a, b) => b[1].booked / b[1].touched - a[1].booked / a[1].touched)[0];
-    if (!won) continue;
+    const best = enough.filter(([, t]) => won(t)).sort((a, b) => b[1].booked / b[1].touched - a[1].booked / a[1].touched)[0];
+    if (!best) continue;
     for (const [lost, t] of enough.filter(([, t]) => t.booked === 0)) {
-      const n = Math.min(won[1].touched, t.touched);
+      const n = Math.min(best[1].touched, t.touched);
       const where = seg === "all" ? "Across all accounts" : `In ${seg}`;
       out.push({
-        key: `outcome:${seg.toLowerCase()}:${won[0]}>${lost}`,
-        content: `${where}, accounts booked meetings after ${won[0]} (${won[1].booked} of ${won[1].touched}) and none after ${lost} (0 of ${t.touched}).`,
+        key: `outcome:${key}:${best[0]}>${lost}`,
+        content: `${where}, accounts booked meetings after ${best[0]} (${best[1].booked} of ${best[1].touched}) and none after ${lost} (0 of ${t.touched}).`,
         context: `touches and meetings in the exports up to ${latest || "today"}; proposed by allbound lessons promote`,
         kind: "playbook",
         source: "outcome",
         confidence: n >= 30 ? 0.8 : n >= 10 ? 0.7 : 0.6,
-        evidence: { segment: seg, won: { channel: won[0], ...won[1] }, lost: { channel: lost, touched: t.touched } },
+        evidence: { segment: seg, won: { channel: best[0], ...best[1] }, lost: { channel: lost, touched: t.touched } },
       });
     }
   }

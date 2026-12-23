@@ -7,6 +7,8 @@ import { parseCsv, Store } from "./store.ts";
 import { checkExports } from "./tracking.ts";
 import { findDrops, readCounts } from "./guard.ts";
 import { Lessons, lessonStats } from "./lessons.ts";
+import { care, CARE_DAYS } from "./care.ts";
+import { outcomeTallies, type Tallies } from "./promote.ts";
 import type { Config, Source } from "./types.ts";
 
 /* Self-serve setup. `init` lays out a project anyone can fill from their own
@@ -278,6 +280,7 @@ export function doctor(configPath = "allbound.config.json"): DoctorReport {
   }
 
   /* the audit on what is there, in memory: nothing is written */
+  let tallies: Tallies | undefined;
   let score: number | undefined;
   let decisions: DoctorReport["decisions"];
   const next: string[] = [];
@@ -285,6 +288,7 @@ export function doctor(configPath = "allbound.config.json"): DoctorReport {
     try {
       const store = new Store(loaded, dir);
       const o = ground(loaded, (s) => store.columns(s.name));
+      tallies = outcomeTallies(o, store).tallies;
       const a = audit(o, store);
       score = a.score;
       decisions = { ready: a.decisions.filter((d) => d.status === "ready").length, partial: a.decisions.filter((d) => d.status === "partial").length, blocked: a.decisions.filter((d) => d.status === "blocked").length };
@@ -303,13 +307,16 @@ export function doctor(configPath = "allbound.config.json"): DoctorReport {
   const lessonFile = join(state, "lessons.jsonl");
   if (existsSync(lessonFile)) {
     try {
-      const st = lessonStats(new Lessons(lessonFile).all());
+      const all = new Lessons(lessonFile).all();
+      const st = lessonStats(all);
       checks.push({
         status: "ok",
         label: `Lessons: ${st.approved} approved (${st.rules} rules, ${st.playbooks} playbooks), ${st.drafts} draft${st.drafts === 1 ? "" : "s"} waiting`,
         detail: st.corrections ? `${st.corrections} correction${st.corrections === 1 ? "" : "s"}, ${st.repeated.length} given again although a lesson already said it. That number should fall to zero.` : undefined,
       });
-      if (st.conflicts.length) checks.push({ status: "warn", label: `Lessons: ${st.conflicts.length} pair${st.conflicts.length === 1 ? " may contradict" : "s may contradict"}`, detail: st.conflicts.map((c) => `${c.a} and ${c.b}: ${c.why}`).join("; "), fix: `Retire the stale one with \`${run.cli} lessons reject <id>\`, or replace it with \`--fix "..."\`.` });
+      if (st.conflicts.length) checks.push({ status: "warn", label: `Lessons: ${st.conflicts.length} pair${st.conflicts.length === 1 ? " may contradict" : "s may contradict"}`, detail: st.conflicts.map((c) => `${c.a} and ${c.b}: ${c.why}`).join("; "), fix: `Retire the stale one with \`${run.cli} lessons reject <id>\`, or replace it with \`--fix "..."\`. If both are right: \`${run.cli} lessons keep ${st.conflicts[0]!.a} ${st.conflicts[0]!.b}\`.` });
+      const old = care(all, { tallies }).items.filter((x) => x.why !== "conflict");
+      if (old.length) checks.push({ status: "warn", label: `Lessons: ${old.length} to look at again`, detail: `The exports no longer show it, it is there twice, or nobody has looked at it for ${CARE_DAYS} days.`, fix: `\`${run.cli} lessons check\` lists them with the command for each.` });
     } catch (e) {
       checks.push({ status: "warn", label: "lessons.jsonl cannot be read", detail: (e as Error).message, fix: "Each line must be one JSON object. Look at the last lines git merged." });
     }

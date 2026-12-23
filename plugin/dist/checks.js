@@ -4,7 +4,8 @@
    www.aiporate.com/factory runs this file in the browser.
 
    What it cannot see: a claim without a digit ("the best", "ten times"),
-   irony, taste. That is what the editor station and the person are for. */
+   irony, taste. That is what the review station (review.ts) and the person
+   are for. */
 const URLS = /\bhttps?:\/\/[^\s<>()\]"']+|\bwww\.[^\s<>()\]"']+/giu;
 const EMAILS = /[^\s@<>()"']+@[^\s@<>()"']+\.[a-z]{2,}/giu;
 const CUR = { "€": "€", eur: "€", euro: "€", euros: "€", "$": "$", usd: "$", dollar: "$", dollars: "$", "£": "£", gbp: "£", chf: "chf", "%": "%", percent: "%", prozent: "%" };
@@ -38,6 +39,8 @@ export function saysNever(text, phrase) {
         return undefined;
     return new RegExp(`(?<![\\p{L}\\p{N}])${esc(p).replace(/\s+/g, "\\s+")}${open ? "\\p{L}*" : ""}(?![\\p{L}\\p{N}])`, "iu").exec(text)?.[0];
 }
+/** a text cut into sentences; a new line also ends one */
+export const sentences = (text) => text.split(/(?<=[.!?…])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 const host = (u) => u.replace(/^https?:\/\//i, "").split(/[/?#:]/)[0].toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
 export function check(text, r) {
     const t = text.trim();
@@ -75,8 +78,8 @@ export function check(text, r) {
     if (r.min_chars && t.length < r.min_chars)
         out.push({ rule: "too_short", says: `${t.length} characters, at least ${r.min_chars}.` });
     if (r.max_sentence_words) {
-        for (const s of t.replace(URLS, "link").split(/(?<=[.!?…])\s+|\n+/)) {
-            const w = s.trim().split(/\s+/).filter(Boolean);
+        for (const s of sentences(t.replace(URLS, "link"))) {
+            const w = s.split(/\s+/);
             if (w.length > r.max_sentence_words)
                 out.push({ rule: "sentence", found: `${w.slice(0, 5).join(" ")} …`, says: `This sentence has ${w.length} words, ${r.max_sentence_words} at most. Split it.` });
         }

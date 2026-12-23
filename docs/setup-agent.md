@@ -102,7 +102,7 @@ Last, the commit, without exports: `git init` if needed, then `git add .`, and u
 
 ## Every week, ten minutes
 
-`npm run doctor` with the new exports, `npm run accounts` for the list, `npm run review` for the engine's suggestions (`npm run evolve:commit` only after an explicit yes), `npm run lessons` for the lessons agents suggested, `npm run lessons:promote` for results from the exports that are worth a lesson (approve, or correct with `--fix`, only after a yes), and `npm run report` for the Monday meeting. Ask one question at the end: "What was missing this week?" If the answer changes the goal, the task or a rule, suggest the change to `GOALS.md`.
+`npm run doctor` with the new exports, `npm run accounts` for the list, `npm run review` for the engine's suggestions (`npm run evolve:commit` only after an explicit yes), `npm run lessons` for the lessons agents suggested, `npm run lessons:promote` for results from the exports that are worth a lesson (approve, or correct with `--fix`, only after a yes), `npm run lessons:check` for the approved lessons that need a second look (keep, drop or correct, only after a yes), and `npm run report` for the Monday meeting. Ask one question at the end: "What was missing this week?" If the answer changes the goal, the task or a rule, suggest the change to `GOALS.md`.
 
 In a team, each person works on their own branch. Questions, history and lessons are only appended, and the Git rules from the setup merge them without conflicts. One person per week changes the ontology, as a pull request.
 

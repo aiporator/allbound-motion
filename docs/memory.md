@@ -50,4 +50,4 @@ allbound memory learnings --out LEARNINGS.md
 git add LEARNINGS.md && git commit -m "Learnings, week of ..."
 ```
 
-The same safety model as the ontology: agents read and draft lessons, people decide what becomes a rule. A draft never reaches memory.
+The same safety model as the ontology: agents read and draft lessons, people decide what becomes a rule. A draft never reaches memory, and a lesson a person drops leaves it: `allbound memory sync` deletes its document and every fact Hindsight drew from it. The lesson itself stays in `.allbound/lessons.jsonl`, marked rejected.
